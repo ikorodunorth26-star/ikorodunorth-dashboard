@@ -69,6 +69,8 @@ export function PersonForm({
   const [slug, setSlug] = useState("")
   const [title, setTitle] = useState("")
   const [bio, setBio] = useState("")
+  const [highlights, setHighlights] = useState("")
+  const [highlightsSupported, setHighlightsSupported] = useState(false)
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
   const [ward, setWard] = useState("")
@@ -90,6 +92,8 @@ export function PersonForm({
         setSlug(person.slug)
         setTitle(person.title)
         setBio(person.bio)
+        setHighlightsSupported(Array.isArray(person.highlights))
+        setHighlights((person.highlights ?? []).join("\n"))
         setEmail(person.email ?? "")
         setPhone(person.phone ?? "")
         setWard(person.ward ?? "")
@@ -131,6 +135,14 @@ export function PersonForm({
       name: name.trim(),
       title: title.trim(),
       bio: bio.trim() || undefined,
+      ...(highlightsSupported
+        ? {
+            highlights: highlights
+              .split(/\n+/)
+              .map((item) => item.trim())
+              .filter(Boolean),
+          }
+        : {}),
       email: email.trim() || null,
       phone: phone.trim() || null,
       ward: ward.trim() || null,
@@ -295,6 +307,21 @@ export function PersonForm({
                     only — no empty profile page is shown.
                   </p>
                 </div>
+                {highlightsSupported ? (
+                  <div className="flex flex-col gap-2 sm:col-span-2">
+                    <Label htmlFor="highlights">At a glance</Label>
+                    <Textarea
+                      id="highlights"
+                      value={highlights}
+                      rows={4}
+                      onChange={(event) => setHighlights(event.target.value)}
+                      placeholder="One highlight per line"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Short points shown on the public profile. Leave blank if this person has none.
+                    </p>
+                  </div>
+                ) : null}
               </div>
             </CardContent>
           </Card>

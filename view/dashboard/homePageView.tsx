@@ -48,6 +48,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { confirmPublishSave, isMissingPage, publicPageUrl, savedForWebsite } from "@/lib/cms"
+import { mapCategoryDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type HeroDraft = {
@@ -128,6 +129,9 @@ function readHomeSections(content: Record<string, unknown>): HomeSectionsDraft {
     ? content.announcementLinks
     : []
   const storedMapPlaces = Array.isArray(content.mapPlaces) ? content.mapPlaces : []
+  const storedMapCategories = Array.isArray(content.mapCategories)
+    ? content.mapCategories
+    : []
 
   return {
     projects: readSection(content.projects),
@@ -140,6 +144,8 @@ function readHomeSections(content: Record<string, unknown>): HomeSectionsDraft {
         ? chairman.paragraphs.filter((item) => typeof item === "string").join("\n\n")
         : asString(chairman.paragraphs),
       cta: asString(chairman.cta),
+      name: asString(chairman.name, "Mayor Ameen Apanisile"),
+      role: asString(chairman.role, "Executive Chairman of Ikorodu North LCDA"),
     },
     wards: readSection(content.wards),
     team: readSection(content.team),
@@ -208,6 +214,15 @@ function readHomeSections(content: Record<string, unknown>): HomeSectionsDraft {
           } satisfies MapPlaceDraft
         })
       : defaultHomeMapPlaces(),
+    mapCategories: mapCategoryDefaults.map((category) => {
+      const stored = storedMapCategories
+        .map((item) => asRecord(item))
+        .find((item) => asString(item.id) === category.id)
+      return {
+        id: category.id,
+        label: asString(stored?.label, category.label),
+      }
+    }),
   }
 }
 
@@ -312,6 +327,7 @@ export function HomePageView() {
         delete rest.featuredDepartments
         delete rest.announcementLinks
         delete rest.mapPlaces
+        delete rest.mapCategories
         setRestContent(rest)
         setSections(readHomeSections(content))
       })
@@ -387,6 +403,8 @@ export function HomePageView() {
             eyebrow: sections.chairman.eyebrow.trim(),
             title: sections.chairman.title.trim(),
             cta: sections.chairman.cta.trim(),
+            name: sections.chairman.name.trim() || "Mayor Ameen Apanisile",
+            role: sections.chairman.role.trim() || "Executive Chairman of Ikorodu North LCDA",
             paragraphs: sections.chairman.paragraphs
               .split(/\n\s*\n/)
               .map((part) => part.trim())
@@ -433,6 +451,10 @@ export function HomePageView() {
             category: place.category,
             lat: place.lat,
             lng: place.lng,
+          })),
+          mapCategories: sections.mapCategories.map((category) => ({
+            id: category.id,
+            label: category.label.trim(),
           })),
         },
       })

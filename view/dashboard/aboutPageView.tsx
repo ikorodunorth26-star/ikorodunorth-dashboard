@@ -36,6 +36,8 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { confirmPublishSave, publicPageUrl, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { aboutLandmarksDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type ImpactStatDraft = {
@@ -87,6 +89,7 @@ type AboutContent = {
     title: string
     paragraphs: string[]
   }>
+  landmarksPreview?: Record<string, string>
 }
 
 function failure(error: unknown): string {
@@ -136,6 +139,7 @@ export function AboutPageView() {
     Array<{ title: string; description: string; href: string }>
   >([])
   const [cultureNotes, setCultureNotes] = useState<CultureNoteDraft[]>([])
+  const [landmarksPreview, setLandmarksPreview] = useState(aboutLandmarksDefaults)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -201,6 +205,7 @@ export function AboutPageView() {
         setRelatedTitle(content.related?.title ?? "")
         setRelatedLinks(content.related?.links ?? [])
         setCultureNotes(readCultureNotes(content.cultureNotes))
+        setLandmarksPreview(readCopyDefaults(content.landmarksPreview, aboutLandmarksDefaults))
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 404) {
@@ -298,6 +303,7 @@ export function AboutPageView() {
               .filter((link) => link.title || link.href),
           },
           cultureNotes: writeCultureNotes(cultureNotes),
+          landmarksPreview: trimCopy(landmarksPreview),
         },
       })
       showNotification({ type: "success", message: savedForWebsite("About page saved") })
@@ -613,6 +619,22 @@ export function AboutPageView() {
               />
             </CardContent>
           </Card>
+
+          <CopyFieldsCard
+            title="Landmarks preview"
+            description="The places preview shown on the About page."
+            fields={[
+              { key: "eyebrow", label: "Small heading" },
+              { key: "title", label: "Heading" },
+              { key: "description", label: "Description", multiline: true },
+              { key: "cta", label: "See all places button" },
+              { key: "empty", label: "Empty message" },
+            ]}
+            values={landmarksPreview}
+            onChange={(key, value) =>
+              setLandmarksPreview((current) => ({ ...current, [key]: value }))
+            }
+          />
 
           <CultureNotesEditor
             notes={cultureNotes}

@@ -30,6 +30,13 @@ import {
   linesToList,
 } from "@/lib/page-content"
 import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import {
+  footerExploreDefaults,
+  footerGovernmentDefaults,
+  footerHeadingDefaults,
+  isLegacyFooterExplore,
+} from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type LinkDraft = { label: string; href: string }
@@ -54,7 +61,8 @@ export function FooterPageView() {
   const [ctaHref, setCtaHref] = useState("/contact")
   const [tagline, setTagline] = useState("")
   const [copyrightName, setCopyrightName] = useState("Ikorodu North LCDA")
-  const [explore, setExplore] = useState<LinkDraft[]>([])
+  const [government, setGovernment] = useState<LinkDraft[]>(footerGovernmentDefaults)
+  const [explore, setExplore] = useState<LinkDraft[]>(footerExploreDefaults)
   const [legal, setLegal] = useState<LinkDraft[]>([])
   const [emailsText, setEmailsText] = useState("")
   const [phoneLabel, setPhoneLabel] = useState("")
@@ -64,6 +72,7 @@ export function FooterPageView() {
   const [facebookUrl, setFacebookUrl] = useState("")
   const [socialLinks, setSocialLinks] = useState<SocialDraft[]>([])
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
+  const [headings, setHeadings] = useState(footerHeadingDefaults)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -85,11 +94,22 @@ export function FooterPageView() {
         setCtaHref(asString(cta.href, "/contact"))
         setTagline(asString(content.tagline))
         setCopyrightName(asString(content.copyrightName, "Ikorodu North LCDA"))
-        setExplore(
-          (Array.isArray(content.explore) ? content.explore : []).map((item) => {
+        setHeadings(readCopyDefaults(content, footerHeadingDefaults))
+        const storedGovernment = (Array.isArray(content.government) ? content.government : []).map(
+          (item) => {
             const link = asRecord(item)
             return { label: asString(link.label), href: asString(link.href) }
-          }),
+          },
+        )
+        setGovernment(storedGovernment.length ? storedGovernment : footerGovernmentDefaults)
+        const storedExplore = (Array.isArray(content.explore) ? content.explore : []).map((item) => {
+          const link = asRecord(item)
+          return { label: asString(link.label), href: asString(link.href) }
+        })
+        setExplore(
+          storedExplore.length && !isLegacyFooterExplore(storedExplore)
+            ? storedExplore
+            : footerExploreDefaults,
         )
         setLegal(
           (Array.isArray(content.legal) ? content.legal : []).map((item) => {
@@ -116,16 +136,20 @@ export function FooterPageView() {
             },
           ),
         )
-        const {
-          headline: _h,
-          cta: _c,
-          tagline: _t,
-          explore: _e,
-          legal: _l,
-          contact: _contact,
-          copyrightName: _copy,
-          ...rest
-        } = content
+        const rest = { ...content }
+        delete rest.headline
+        delete rest.cta
+        delete rest.tagline
+        delete rest.government
+        delete rest.explore
+        delete rest.legal
+        delete rest.contact
+        delete rest.copyrightName
+        delete rest.governmentHeading
+        delete rest.wardsHeading
+        delete rest.exploreHeading
+        delete rest.contactHeading
+        delete rest.followLabel
         setRestContent(rest)
       })
       .catch((caught: unknown) => {
@@ -175,6 +199,13 @@ export function FooterPageView() {
           },
           tagline: tagline.trim(),
           copyrightName: copyrightName.trim() || "Ikorodu North LCDA",
+          ...trimCopy(headings),
+          government: government
+            .map((link) => ({
+              label: link.label.trim(),
+              href: link.href.trim(),
+            }))
+            .filter((link) => link.label || link.href),
           explore: explore
             .map((link) => ({
               label: link.label.trim(),
@@ -220,7 +251,7 @@ export function FooterPageView() {
   return (
     <PageDocumentShell
       heading="Footer"
-      blurb="Headline, button, explore links, contact block and legal links."
+      blurb="Headline, button, government links, explore links, contact block and legal links."
       loading={loading}
       loadError={loadError}
       onRetry={load}
@@ -281,6 +312,47 @@ export function FooterPageView() {
           </div>
         </CardContent>
       </Card>
+
+      <CopyFieldsCard
+        title="Column headings"
+        description="Headings above the footer link columns."
+        fields={[
+          { key: "governmentHeading", label: "Government heading" },
+          { key: "wardsHeading", label: "Wards heading" },
+          { key: "exploreHeading", label: "Explore heading" },
+          { key: "contactHeading", label: "Contact heading" },
+          { key: "followLabel", label: "Follow us label" },
+        ]}
+        values={headings}
+        onChange={(key, value) => setHeadings((current) => ({ ...current, [key]: value }))}
+      />
+
+      <RepeatableList
+        title="Government links"
+        description="Links in the footer Government column."
+        items={government}
+        onChange={setGovernment}
+        createItem={() => ({ label: "", href: "/" })}
+        addLabel="Add government link"
+        renderItem={(item, _index, update) => (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label>Label</Label>
+              <Input
+                value={item.label}
+                onChange={(event) => update({ label: event.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Link</Label>
+              <Input
+                value={item.href}
+                onChange={(event) => update({ href: event.target.value })}
+              />
+            </div>
+          </div>
+        )}
+      />
 
       <RepeatableList
         title="Explore links"

@@ -30,6 +30,8 @@ import {
   linesToList,
 } from "@/lib/page-content"
 import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { suggestCopyDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type StepDraft = { number: string; title: string; text: string }
@@ -56,6 +58,8 @@ export function SuggestProjectPageView() {
   const [helpTitle, setHelpTitle] = useState("")
   const [helpRows, setHelpRows] = useState<HelpRowDraft[]>([])
   const [inbox, setInbox] = useState("")
+  const [copy, setCopy] = useState(suggestCopyDefaults)
+  const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
     setLoading(true)
@@ -91,6 +95,16 @@ export function SuggestProjectPageView() {
           }),
         )
         setInbox(asString(content.inbox))
+        setCopy(readCopyDefaults(content.copy, suggestCopyDefaults))
+        const rest = { ...content }
+        delete rest.steps
+        delete rest.wards
+        delete rest.categories
+        delete rest.tips
+        delete rest.help
+        delete rest.inbox
+        delete rest.copy
+        setRestContent(rest)
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -122,6 +136,7 @@ export function SuggestProjectPageView() {
         description: description.trim(),
         status,
         content: {
+          ...restContent,
           steps: steps.map((step, index) => ({
             number: step.number.trim() || String(index + 1).padStart(2, "0"),
             title: step.title.trim(),
@@ -140,6 +155,7 @@ export function SuggestProjectPageView() {
               .filter((row) => row.label || row.value),
           },
           inbox: inbox.trim(),
+          copy: trimCopy(copy),
         },
       })
       showNotification({
@@ -293,6 +309,32 @@ export function SuggestProjectPageView() {
             </div>
           </div>
         )}
+      />
+      <CopyFieldsCard
+        title="Suggest page wording"
+        description="Section headings and form labels on Suggest a project."
+        fields={[
+          { key: "howTitle", label: "How it works heading" },
+          { key: "tipsEyebrow", label: "Tips small heading" },
+          { key: "tipsTitle", label: "Tips heading" },
+          { key: "helpEyebrow", label: "Help small heading" },
+          { key: "formEyebrow", label: "Form small heading" },
+          { key: "formHeading", label: "Form heading" },
+          { key: "formIntro", label: "Form introduction" },
+          { key: "nameLabel", label: "Name field label" },
+          { key: "phoneLabel", label: "Phone field label" },
+          { key: "emailLabel", label: "Email field label" },
+          { key: "wardLabel", label: "Ward field label" },
+          { key: "categoryLabel", label: "Category field label" },
+          { key: "titleLabel", label: "Title field label" },
+          { key: "locationLabel", label: "Location field label" },
+          { key: "descriptionLabel", label: "Description field label" },
+          { key: "beneficiariesLabel", label: "Who benefits label" },
+          { key: "photosLabel", label: "Photos label" },
+          { key: "submitLabel", label: "Submit button" },
+        ]}
+        values={copy}
+        onChange={(key, value) => setCopy((current) => ({ ...current, [key]: value }))}
       />
     </PageDocumentShell>
   )

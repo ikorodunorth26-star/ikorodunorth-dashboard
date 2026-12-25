@@ -70,6 +70,8 @@ export type HomeSectionsDraft = {
     title: string
     paragraphs: string
     cta: string
+    name: string
+    role: string
   }
   wards: SectionCopy
   team: SectionCopy
@@ -79,6 +81,7 @@ export type HomeSectionsDraft = {
   featuredDepartments: DepartmentCardDraft[]
   announcementLinks: AnnouncementLinkDraft[]
   mapPlaces: MapPlaceDraft[]
+  mapCategories: Array<{ id: string; label: string }>
 }
 
 function SectionFields({
@@ -179,6 +182,32 @@ export function HomeSectionsEditor({
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="home-chairman-name">Display name</Label>
+              <Input
+                id="home-chairman-name"
+                value={value.chairman.name}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    chairman: { ...value.chairman, name: event.target.value },
+                  })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="home-chairman-role">Role</Label>
+              <Input
+                id="home-chairman-role"
+                value={value.chairman.role}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    chairman: { ...value.chairman, role: event.target.value },
+                  })
+                }
+              />
+            </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="home-chairman-eyebrow">Small heading</Label>
               <Input
@@ -629,6 +658,38 @@ export function HomeSectionsEditor({
 
       <Card>
         <CardHeader>
+          <CardTitle>Map category labels</CardTitle>
+          <CardDescription>
+            Names visitors see beside the homepage map filters.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          {value.mapCategories.map((category) => (
+            <div key={category.id} className="flex flex-col gap-2">
+              <Label htmlFor={`map-category-label-${category.id}`}>
+                {category.label || "Category label"}
+              </Label>
+              <Input
+                id={`map-category-label-${category.id}`}
+                value={category.label}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    mapCategories: value.mapCategories.map((item) =>
+                      item.id === category.id
+                        ? { ...item, label: event.target.value }
+                        : item
+                    ),
+                  })
+                }
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Map places</CardTitle>
           <CardDescription>
             Places shown on the homepage map. Latitude and longitude place each marker.
@@ -654,8 +715,9 @@ export function HomeSectionsEditor({
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor={`map-category-${place.key}`}>Category</Label>
-                <Input
+                <select
                   id={`map-category-${place.key}`}
+                  className="h-9 rounded-md border bg-background px-3 text-sm"
                   value={place.category}
                   onChange={(event) =>
                     onChange({
@@ -670,7 +732,13 @@ export function HomeSectionsEditor({
                       ),
                     })
                   }
-                />
+                >
+                  {value.mapCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="flex flex-col gap-2 md:col-span-2">
                 <Label htmlFor={`map-address-${place.key}`}>Address</Label>

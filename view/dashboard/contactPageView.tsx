@@ -30,6 +30,8 @@ import {
   linesToList,
 } from "@/lib/page-content"
 import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { contactCopyDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -52,6 +54,8 @@ export function ContactPageView() {
   const [generalEmail, setGeneralEmail] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
   const [enquiryTopics, setEnquiryTopics] = useState("")
+  const [copy, setCopy] = useState(contactCopyDefaults)
+  const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
     setLoading(true)
@@ -78,6 +82,13 @@ export function ContactPageView() {
         setGeneralEmail(asString(emails.general))
         setAdminEmail(asString(emails.administrative))
         setEnquiryTopics(listToLines(asStringArray(content.enquiryTopics)))
+        setCopy(readCopyDefaults(content.copy, contactCopyDefaults))
+        const rest = { ...content }
+        delete rest.phones
+        delete rest.emails
+        delete rest.enquiryTopics
+        delete rest.copy
+        setRestContent(rest)
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -109,6 +120,7 @@ export function ContactPageView() {
         description: description.trim(),
         status,
         content: {
+          ...restContent,
           phones: phones
             .map((phone) => ({
               label: phone.label.trim(),
@@ -120,6 +132,7 @@ export function ContactPageView() {
             administrative: adminEmail.trim(),
           },
           enquiryTopics: linesToList(enquiryTopics),
+          copy: trimCopy(copy),
         },
       })
       showNotification({
@@ -227,6 +240,43 @@ export function ContactPageView() {
           />
         </CardContent>
       </Card>
+      <CopyFieldsCard
+        title="Contact page wording"
+        description="Headings, visit notes and form labels on Get in touch."
+        fields={[
+          { key: "deskHeading", label: "Desk heading", multiline: true },
+          { key: "deskDescription", label: "Desk description", multiline: true },
+          { key: "callLabel", label: "Call card label" },
+          { key: "generalLabel", label: "General email label" },
+          { key: "adminLabel", label: "Administrative email label" },
+          { key: "hoursLabel", label: "Office hours label" },
+          { key: "visitHeading", label: "Visit heading" },
+          { key: "visitName", label: "Visit name" },
+          { key: "visitNote", label: "Visit note", multiline: true },
+          { key: "visitClosed", label: "Closed days note" },
+          { key: "visitCallPrefix", label: "Visit phone prefix" },
+          { key: "formEyebrow", label: "Form small heading" },
+          { key: "formHeading", label: "Form heading" },
+          { key: "formIntro", label: "Form introduction", multiline: true },
+          { key: "nameLabel", label: "Name field label" },
+          { key: "namePlaceholder", label: "Name placeholder" },
+          { key: "emailLabel", label: "Email field label" },
+          { key: "emailPlaceholder", label: "Email placeholder" },
+          { key: "phoneLabel", label: "Phone field label" },
+          { key: "wardLabel", label: "Ward field label" },
+          { key: "optionalPlaceholder", label: "Optional placeholder" },
+          { key: "topicLabel", label: "Topic field label" },
+          { key: "topicPlaceholder", label: "Topic placeholder" },
+          { key: "messageLabel", label: "Message field label" },
+          { key: "messagePlaceholder", label: "Message placeholder", multiline: true },
+          { key: "privacyNote", label: "Privacy note", multiline: true },
+          { key: "consentText", label: "Consent text", multiline: true },
+          { key: "privacyLink", label: "Privacy link label" },
+          { key: "submitLabel", label: "Send button" },
+        ]}
+        values={copy}
+        onChange={(key, value) => setCopy((current) => ({ ...current, [key]: value }))}
+      />
     </PageDocumentShell>
   )
 }

@@ -24,6 +24,8 @@ import {
 } from "@/lib"
 import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { asRecord, asString } from "@/lib/page-content"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { revenueCopyDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type LookupDraft = { key: string; id: string; label: string; placeholder: string }
@@ -142,6 +144,7 @@ export function RevenuePageView() {
   const [steps, setSteps] = useState<StepDraft[]>(defaultSteps)
   const [questions, setQuestions] = useState<QuestionDraft[]>(defaultQuestions)
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
+  const [copy, setCopy] = useState(revenueCopyDefaults)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -231,6 +234,8 @@ export function RevenuePageView() {
         delete rest.actions
         delete rest.steps
         delete rest.questions
+        delete rest.copy
+        setCopy(readCopyDefaults(content.copy, revenueCopyDefaults))
         setRestContent(rest)
         setLoadError("")
       })
@@ -271,6 +276,7 @@ export function RevenuePageView() {
             description: heroDescription.trim(),
           },
           officeEmail: officeEmail.trim(),
+          copy: trimCopy(copy),
           lookupTabs: lookups.map((tab) => ({
             id: tab.id.trim() || tab.key,
             label: tab.label.trim(),
@@ -523,6 +529,41 @@ export function RevenuePageView() {
               </div>
             </div>
           )}
+        />
+        <CopyFieldsCard
+          title="Revenue page wording"
+          description="Headings, payment notes and office details that sit around the payment tools."
+          fields={[
+            { key: "actionsHeading", label: "Actions heading" },
+            { key: "continueLabel", label: "Continue button" },
+            { key: "featureSecureTitle", label: "Secure payments title" },
+            { key: "featureSecureDescription", label: "Secure payments text", multiline: true },
+            { key: "featureReceiptTitle", label: "Instant receipts title" },
+            { key: "featureReceiptDescription", label: "Instant receipts text", multiline: true },
+            { key: "featureAlwaysTitle", label: "Always available title" },
+            { key: "featureAlwaysDescription", label: "Always available text", multiline: true },
+            { key: "stepsEyebrow", label: "Steps small heading" },
+            { key: "stepsHeading", label: "Steps heading" },
+            { key: "helpEyebrow", label: "Help small heading" },
+            { key: "helpHeading", label: "Help heading" },
+            { key: "noticeTitle", label: "Notice number title" },
+            { key: "noticeDescription", label: "Notice number text", multiline: true },
+            { key: "rinTitle", label: "RIN title" },
+            { key: "rinDescription", label: "RIN text", multiline: true },
+            { key: "faqHeading", label: "FAQ heading" },
+            { key: "officeEyebrow", label: "Office small heading" },
+            { key: "officeHeading", label: "Office heading" },
+            { key: "officeDescription", label: "Office description", multiline: true },
+            { key: "addressLabel", label: "Address label" },
+            { key: "phoneLabel", label: "Phone label" },
+            { key: "emailLabel", label: "Email label" },
+            { key: "hoursLabel", label: "Hours label" },
+            { key: "officeAddress", label: "Office address", multiline: true },
+            { key: "officePhone", label: "Office phone" },
+            { key: "officeHours", label: "Office hours" },
+          ]}
+          values={copy}
+          onChange={(key, value) => setCopy((current) => ({ ...current, [key]: value }))}
         />
       </PageDocumentShell>
     </div>
