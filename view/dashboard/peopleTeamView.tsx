@@ -32,6 +32,7 @@ const introEditorByTeam: Partial<Record<TeamGroup, string>> = {
   executive: "/dashboard/pages/executive",
   council: "/dashboard/pages/legislative",
   management: "/dashboard/pages/management",
+  nulge: "/dashboard/pages/nulge",
 }
 
 function failure(error: unknown): string {

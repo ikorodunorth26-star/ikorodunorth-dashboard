@@ -51,6 +51,12 @@ export function DepartmentsChromePageView() {
   const [reachTitle, setReachTitle] = useState("")
   const [reachNotice, setReachNotice] = useState("")
   const [steps, setSteps] = useState<StepDraft[]>([])
+  const [ictLabel, setIctLabel] = useState("Department Directory")
+  const [ictTitle, setIctTitle] = useState("Information &\nCommunication Technology")
+  const [ictDescription, setIctDescription] = useState(
+    "Digital strategy, infrastructure, systems support and technology services for council operations."
+  )
+  const [ictLabelHref, setIctLabelHref] = useState("/government/departments")
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
@@ -62,6 +68,7 @@ export function DepartmentsChromePageView() {
         const content = asRecord(page.content)
         const directory = asRecord(content.directory)
         const reach = asRecord(content.reach)
+        const ictPage = asRecord(content.ictPage)
         setLabel(page.label)
         setTitle(page.title)
         setDescription(page.description)
@@ -94,7 +101,21 @@ export function DepartmentsChromePageView() {
             }
           }),
         )
-        const { directory: _d, reach: _r, ...rest } = content
+        setIctLabel(asString(ictPage.label, "Department Directory"))
+        setIctTitle(
+          asString(ictPage.title, "Information &\nCommunication Technology")
+        )
+        setIctDescription(
+          asString(
+            ictPage.description,
+            "Digital strategy, infrastructure, systems support and technology services for council operations."
+          )
+        )
+        setIctLabelHref(asString(ictPage.labelHref, "/government/departments"))
+        const rest = { ...content }
+        delete rest.directory
+        delete rest.reach
+        delete rest.ictPage
         setRestContent(rest)
       })
       .catch((caught: unknown) => {
@@ -128,6 +149,12 @@ export function DepartmentsChromePageView() {
         status,
         content: {
           ...restContent,
+          ictPage: {
+            label: ictLabel.trim(),
+            title: ictTitle.trim(),
+            description: ictDescription.trim(),
+            labelHref: ictLabelHref.trim() || "/government/departments",
+          },
           directory: {
             title: directoryTitle.trim(),
             searchPlaceholder: searchPlaceholder.trim(),
@@ -270,6 +297,47 @@ export function DepartmentsChromePageView() {
               rows={3}
               value={reachNotice}
               onChange={(event) => setReachNotice(event.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ICT unit page</CardTitle>
+          <CardDescription>
+            Introduction shown on the Information and Communication Technology unit page.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label>Small heading</Label>
+            <Input
+              value={ictLabel}
+              onChange={(event) => setIctLabel(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Page title</Label>
+            <Textarea
+              rows={2}
+              value={ictTitle}
+              onChange={(event) => setIctTitle(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Short introduction</Label>
+            <Textarea
+              rows={3}
+              value={ictDescription}
+              onChange={(event) => setIctDescription(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Small heading link</Label>
+            <Input
+              value={ictLabelHref}
+              onChange={(event) => setIctLabelHref(event.target.value)}
             />
           </div>
         </CardContent>

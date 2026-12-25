@@ -8,6 +8,12 @@ import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import {
+  CultureNotesEditor,
+  readCultureNotes,
+  writeCultureNotes,
+  type CultureNoteDraft,
+} from "@/components/dashboard/content/culture-notes-editor"
 import { RepeatableList } from "@/components/dashboard/content/repeatable-list"
 import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { StatusSelect } from "@/components/dashboard/content/status-select"
@@ -129,6 +135,7 @@ export function AboutPageView() {
   const [relatedLinks, setRelatedLinks] = useState<
     Array<{ title: string; description: string; href: string }>
   >([])
+  const [cultureNotes, setCultureNotes] = useState<CultureNoteDraft[]>([])
 
   const load = useCallback(() => {
     setLoading(true)
@@ -193,6 +200,7 @@ export function AboutPageView() {
         setRelatedEyebrow(content.related?.eyebrow ?? "")
         setRelatedTitle(content.related?.title ?? "")
         setRelatedLinks(content.related?.links ?? [])
+        setCultureNotes(readCultureNotes(content.cultureNotes))
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 404) {
@@ -289,6 +297,7 @@ export function AboutPageView() {
               }))
               .filter((link) => link.title || link.href),
           },
+          cultureNotes: writeCultureNotes(cultureNotes),
         },
       })
       showNotification({ type: "success", message: savedForWebsite("About page saved") })
@@ -604,6 +613,12 @@ export function AboutPageView() {
               />
             </CardContent>
           </Card>
+
+          <CultureNotesEditor
+            notes={cultureNotes}
+            onChange={setCultureNotes}
+            description="Culture notes stored with the About page. The public landmarks page uses the notes on the Landmarks editor."
+          />
 
           <RepeatableList
             title="Related links"

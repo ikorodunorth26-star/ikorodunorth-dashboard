@@ -6,6 +6,15 @@ export function isMissingPage(error: unknown) {
   return error instanceof ApiError && error.statusCode === 404
 }
 
+export function isUnstoredPage(error: unknown) {
+  return (
+    isMissingPage(error) ||
+    (error instanceof ApiError &&
+      error.statusCode === 400 &&
+      /page key is not valid/i.test(error.message))
+  )
+}
+
 export const WEBSITE_UPDATED_MESSAGE = "The website updates automatically."
 
 export function contentStatusLabel(status: ContentStatus) {

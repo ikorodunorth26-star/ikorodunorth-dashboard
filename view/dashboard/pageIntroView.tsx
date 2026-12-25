@@ -12,7 +12,7 @@ import {
   type ContentStatus,
   type SitePageKey,
 } from "@/lib"
-import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isUnstoredPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -74,7 +74,7 @@ export function PageIntroView({
         setLabel(defaultLabel)
         setTitle(defaultTitle)
         setDescription(defaultDescription)
-        if (isMissingPage(caught)) {
+        if (isUnstoredPage(caught)) {
           setLoadError("")
           return
         }

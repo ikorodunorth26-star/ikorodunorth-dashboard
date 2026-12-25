@@ -1,15 +1,5 @@
-import { PageIntroView } from "@/view/dashboard/pageIntroView"
+import { GovernmentPageView } from "@/view/dashboard/governmentPageView"
 
-const ExecutiveIntroPage = () => (
-  <PageIntroView
-    pageKey="executive"
-    heading="Executive Council introduction"
-    blurb="Edit the small heading, page title and short introduction for the Executive Council page."
-    publicPath="/government/executive-council"
-    defaultLabel="Leadership"
-    defaultTitle="Executive Council"
-    defaultDescription="Meet the executive leadership guiding policy, coordinating council services and working for the people of Ikorodu North."
-  />
-)
+const ExecutivePage = () => <GovernmentPageView kind="executive" />
 
-export default ExecutiveIntroPage
+export default ExecutivePage

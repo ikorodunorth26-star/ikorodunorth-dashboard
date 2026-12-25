@@ -17,6 +17,9 @@ export type SitePageKey =
   | "legislative"
   | "management"
   | "gallery"
+  | "news"
+  | "projects"
+  | "nulge"
 
 export type SitePageRecord = {
   id: string

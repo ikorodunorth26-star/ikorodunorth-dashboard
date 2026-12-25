@@ -11,6 +11,17 @@ import {
   Delete02Icon,
 } from "@hugeicons/core-free-icons"
 
+import {
+  HomeSectionsEditor,
+  defaultHomeMapPlaces,
+  type AnnouncementLinkDraft,
+  type DepartmentCardDraft,
+  type HomeSectionsDraft,
+  type MapPlaceDraft,
+  type SectionCopy,
+  type TeamCardDraft,
+  type WardCardDraft,
+} from "@/components/dashboard/content/home-sections-editor"
 import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { ImageFocusField } from "@/components/dashboard/content/image-focus-field"
 import {
@@ -96,6 +107,110 @@ function newSlide(): SlideDraft {
   }
 }
 
+function readSection(value: unknown): SectionCopy {
+  const record = asRecord(value)
+  return {
+    eyebrow: asString(record.eyebrow),
+    title: asString(record.title),
+    description: asString(record.description),
+    cta: asString(record.cta),
+  }
+}
+
+function readHomeSections(content: Record<string, unknown>): HomeSectionsDraft {
+  const chairman = asRecord(content.chairman)
+  const teamCards = Array.isArray(content.teamCards) ? content.teamCards : []
+  const wardCards = Array.isArray(content.wardCards) ? content.wardCards : []
+  const featured = Array.isArray(content.featuredDepartments)
+    ? content.featuredDepartments
+    : []
+  const announcementLinks = Array.isArray(content.announcementLinks)
+    ? content.announcementLinks
+    : []
+  const storedMapPlaces = Array.isArray(content.mapPlaces) ? content.mapPlaces : []
+
+  return {
+    projects: readSection(content.projects),
+    departments: readSection(content.departments),
+    announcements: readSection(content.announcements),
+    chairman: {
+      eyebrow: asString(chairman.eyebrow),
+      title: asString(chairman.title),
+      paragraphs: Array.isArray(chairman.paragraphs)
+        ? chairman.paragraphs.filter((item) => typeof item === "string").join("\n\n")
+        : asString(chairman.paragraphs),
+      cta: asString(chairman.cta),
+    },
+    wards: readSection(content.wards),
+    team: readSection(content.team),
+    map: readSection(content.map),
+    teamCards: teamCards.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `team-${index}-${asString(card.name)}`,
+        name: asString(card.name),
+        role: asString(card.role),
+        href: asString(card.href, "/government/executive-council"),
+        portraitMode: card.portraitMode === "cutout" ? "cutout" : "photo",
+        image: readImage(card),
+      } satisfies TeamCardDraft
+    }),
+    wardCards: wardCards.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `ward-${index}-${asString(card.code)}`,
+        code: asString(card.code),
+        name: asString(card.name),
+        tag: asString(card.tag),
+        landmarks: asString(card.landmarks),
+        href: asString(card.href),
+        image: readImage(card),
+      } satisfies WardCardDraft
+    }),
+    featuredDepartments: featured.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `department-${index}-${asString(card.title)}`,
+        title: asString(card.title),
+        category: asString(card.category),
+        description: asString(card.description),
+        responsibleLead: asString(card.responsibleLead),
+        href: asString(card.href),
+      } satisfies DepartmentCardDraft
+    }),
+    announcementLinks: announcementLinks.map((item, index) => {
+      const link = asRecord(item)
+      return {
+        key: `announcement-${index}`,
+        title: asString(link.title),
+        summary: asString(link.summary),
+        href: asString(link.href),
+      } satisfies AnnouncementLinkDraft
+    }),
+    mapPlaces: storedMapPlaces.length
+      ? storedMapPlaces.map((item, index) => {
+          const place = asRecord(item)
+          const category = asString(place.category, "government")
+          return {
+            key: asString(place.id) || `map-${index}`,
+            id: asString(place.id, `map-${index}`),
+            name: asString(place.name),
+            address: asString(place.address),
+            category:
+              category === "health" ||
+              category === "schools" ||
+              category === "markets" ||
+              category === "commercial"
+                ? category
+                : "government",
+            lat: typeof place.lat === "number" ? place.lat : Number(place.lat) || 0,
+            lng: typeof place.lng === "number" ? place.lng : Number(place.lng) || 0,
+          } satisfies MapPlaceDraft
+        })
+      : defaultHomeMapPlaces(),
+  }
+}
+
 function serializeImage(image: ImageDraft | null) {
   if (!image) {
     return {
@@ -131,6 +246,9 @@ export function HomePageView() {
     imageClassName: "object-cover object-[center_42%]",
   })
   const [slides, setSlides] = useState<SlideDraft[]>([])
+  const [sections, setSections] = useState<HomeSectionsDraft>(() =>
+    readHomeSections({})
+  )
 
   const load = useCallback(() => {
     setLoading(true)
@@ -182,7 +300,20 @@ export function HomePageView() {
         delete rest.hero
         delete rest.editorialSlides
         delete rest.heroBackground
+        delete rest.projects
+        delete rest.departments
+        delete rest.announcements
+        delete rest.chairman
+        delete rest.wards
+        delete rest.team
+        delete rest.map
+        delete rest.teamCards
+        delete rest.wardCards
+        delete rest.featuredDepartments
+        delete rest.announcementLinks
+        delete rest.mapPlaces
         setRestContent(rest)
+        setSections(readHomeSections(content))
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -249,6 +380,60 @@ export function HomePageView() {
             imageClassName: slide.imageClassName.trim(),
             ...serializeImage(slide.image),
           })),
+          projects: sections.projects,
+          departments: sections.departments,
+          announcements: sections.announcements,
+          chairman: {
+            eyebrow: sections.chairman.eyebrow.trim(),
+            title: sections.chairman.title.trim(),
+            cta: sections.chairman.cta.trim(),
+            paragraphs: sections.chairman.paragraphs
+              .split(/\n\s*\n/)
+              .map((part) => part.trim())
+              .filter(Boolean),
+          },
+          wards: {
+            eyebrow: sections.wards.eyebrow.trim(),
+            title: sections.wards.title.trim(),
+            description: sections.wards.description.trim(),
+          },
+          team: sections.team,
+          map: sections.map,
+          teamCards: sections.teamCards.map((card) => ({
+            name: card.name.trim(),
+            role: card.role.trim(),
+            href: card.href.trim(),
+            portraitMode: card.portraitMode,
+            ...serializeImage(card.image),
+          })),
+          wardCards: sections.wardCards.map((card) => ({
+            code: card.code.trim(),
+            name: card.name.trim(),
+            tag: card.tag.trim(),
+            landmarks: card.landmarks.trim(),
+            href: card.href.trim(),
+            ...serializeImage(card.image),
+          })),
+          featuredDepartments: sections.featuredDepartments.map((card) => ({
+            title: card.title.trim(),
+            category: card.category.trim(),
+            description: card.description.trim(),
+            responsibleLead: card.responsibleLead.trim(),
+            href: card.href.trim(),
+          })),
+          announcementLinks: sections.announcementLinks.map((link) => ({
+            title: link.title.trim(),
+            summary: link.summary.trim(),
+            href: link.href.trim(),
+          })),
+          mapPlaces: sections.mapPlaces.map((place) => ({
+            id: place.id.trim() || place.key,
+            name: place.name.trim(),
+            address: place.address.trim(),
+            category: place.category,
+            lat: place.lat,
+            lng: place.lng,
+          })),
         },
       })
       showNotification({ type: "success", message: savedForWebsite("Home page saved") })
@@ -287,7 +472,7 @@ export function HomePageView() {
           </Button>
           <h1 className="text-3xl font-semibold tracking-tight">Home page</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Edit the welcome hero and homepage slider slides. Add, reorder or remove slides, and upload background images.
+            Edit the welcome hero, slider slides, and the other homepage sections.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -511,6 +696,8 @@ export function HomePageView() {
           </Card>
         </div>
 
+        <HomeSectionsEditor value={sections} onChange={setSections} />
+
         <Card>
           <CardHeader>
             <CardTitle>Publishing</CardTitle>
@@ -533,7 +720,7 @@ export function HomePageView() {
               />
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              Other home sections (projects, wards, team, map) are kept when you save slides. After you save published content, the website updates automatically.
+              After you save published content, the website updates automatically.
             </p>
             <Button type="submit" disabled={saving}>
               {saving ? "Saving" : "Save changes"}
