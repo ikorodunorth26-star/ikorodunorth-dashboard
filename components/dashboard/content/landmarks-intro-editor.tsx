@@ -22,7 +22,7 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -61,6 +61,10 @@ export function LandmarksIntroEditor() {
         if (caught instanceof ApiError && caught.statusCode === 401) {
           saveReturnPath()
           router.replace("/auth/signin")
+          return
+        }
+        if (isMissingPage(caught)) {
+          setError("")
           return
         }
         setError(failure(caught))

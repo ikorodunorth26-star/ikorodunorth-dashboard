@@ -563,7 +563,7 @@ export function AboutPageView() {
                 <Input
                   value={communityCta}
                   onChange={(e) => setCommunityCta(e.target.value)}
-                  placeholder="CTA label"
+                  placeholder="Button label"
                 />
                 <Input
                   value={communityHref}

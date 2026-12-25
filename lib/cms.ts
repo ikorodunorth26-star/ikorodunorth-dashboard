@@ -1,5 +1,10 @@
+import { ApiError } from "./api/client"
 import { publicSiteUrl } from "./brand"
 import type { ContentStatus } from "./api/content"
+
+export function isMissingPage(error: unknown) {
+  return error instanceof ApiError && error.statusCode === 404
+}
 
 export const WEBSITE_UPDATED_MESSAGE = "The website updates automatically."
 

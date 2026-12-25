@@ -214,7 +214,7 @@ export function FooterPageView() {
   return (
     <PageDocumentShell
       heading="Footer"
-      blurb="Headline, CTA, explore links, contact block and legal links."
+      blurb="Headline, button, explore links, contact block and legal links."
       loading={loading}
       saving={saving}
       status={status}
@@ -250,14 +250,14 @@ export function FooterPageView() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label>CTA label</Label>
+              <Label>Button label</Label>
               <Input
                 value={ctaLabel}
                 onChange={(event) => setCtaLabel(event.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>CTA link</Label>
+              <Label>Button link</Label>
               <Input
                 value={ctaHref}
                 onChange={(event) => setCtaHref(event.target.value)}

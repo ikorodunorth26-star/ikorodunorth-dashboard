@@ -22,7 +22,8 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { legalDefaultDocuments } from "@/lib/legal-defaults"
 import { asRecord, asString, asStringArray } from "@/lib/page-content"
 import { showNotification } from "@/lib/showNotification"
 
@@ -71,13 +72,18 @@ function emptyDocument(
   title: string,
   description: string
 ): DocumentDraft {
+  const fallback = legalDefaultDocuments[slug]
   return {
     slug,
-    label: "Legal",
-    title,
-    description,
-    updated: "",
-    sections: [],
+    label: fallback.label,
+    title: fallback.title || title,
+    description: fallback.description || description,
+    updated: fallback.updated,
+    sections: fallback.sections.map((section, index) => ({
+      key: `${slug}-${index}`,
+      heading: section.heading,
+      paragraphsText: section.paragraphs.join("\n\n"),
+    })),
   }
 }
 
@@ -158,6 +164,10 @@ export function LegalPageView() {
         if (caught instanceof ApiError && caught.statusCode === 401) {
           saveReturnPath()
           router.replace("/auth/signin")
+          return
+        }
+        if (isMissingPage(caught)) {
+          setLoadError("")
           return
         }
         setLoadError(failure(caught))

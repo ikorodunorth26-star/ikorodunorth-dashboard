@@ -12,7 +12,7 @@ import {
   type ContentStatus,
   type SitePageKey,
 } from "@/lib"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -69,10 +69,14 @@ export function PageIntroView({
           router.replace("/auth/signin")
           return
         }
-        setLoadError(failure(caught))
         setLabel(defaultLabel)
         setTitle(defaultTitle)
         setDescription(defaultDescription)
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [defaultDescription, defaultLabel, defaultTitle, pageKey, router])

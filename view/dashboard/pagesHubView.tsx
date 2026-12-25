@@ -12,7 +12,7 @@ const pageSections = [
     publicPath: "/",
     eyebrow: "Landing",
     title: "Home",
-    description: "Welcome hero, homepage slider slides, section copy and curated home strips.",
+    description: "Welcome slide and the other homepage slider slides.",
     tone: "from-[#173d32] to-[#2a5a48]",
   },
   {
@@ -21,7 +21,7 @@ const pageSections = [
     eyebrow: "Story",
     title: "About",
     description:
-      "Council story, impact figures, history chapters, community CTA and related links.",
+      "Council story, impact figures, history chapters, community button and related links.",
     tone: "from-[#1f3b4d] to-[#3d6a7a]",
   },
   {
@@ -63,7 +63,7 @@ const pageSections = [
     eyebrow: "Communities",
     title: "Wards",
     description:
-      "The five ward pages: overview, facilities, local projects and concern CTAs.",
+      "The five ward pages: overview, facilities, local projects and concern buttons.",
     tone: "from-[#2e4a3d] to-[#4e7a6a]",
   },
   {
@@ -128,7 +128,7 @@ const chromeSections = [
     href: "/dashboard/pages/footer",
     eyebrow: "Site footer",
     title: "Footer",
-    description: "Headline, CTA, explore links, contact block and legal links.",
+    description: "Headline, button, explore links, contact block and legal links.",
     tone: "from-[#1a2428] to-[#35485a]",
   },
   {

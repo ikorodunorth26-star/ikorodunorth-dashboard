@@ -292,7 +292,7 @@ export function HomePageView() {
             <CardHeader>
               <CardTitle>Welcome slide</CardTitle>
               <CardDescription>
-                First homepage slide — headline, supporting copy, CTA and background image.
+                First homepage slide: headline, supporting copy, button and background image.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -324,7 +324,7 @@ export function HomePageView() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="hero-cta">CTA label</Label>
+                    <Label htmlFor="hero-cta">Button label</Label>
                     <Input
                       id="hero-cta"
                       value={hero.cta}
@@ -334,7 +334,7 @@ export function HomePageView() {
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="hero-cta-href">CTA link</Label>
+                    <Label htmlFor="hero-cta-href">Button link</Label>
                     <Input
                       id="hero-cta-href"
                       value={hero.ctaHref}
@@ -456,7 +456,7 @@ export function HomePageView() {
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="flex flex-col gap-2">
-                            <Label>CTA label</Label>
+                            <Label>Button label</Label>
                             <Input
                               value={slide.cta}
                               onChange={(event) =>
@@ -465,7 +465,7 @@ export function HomePageView() {
                             />
                           </div>
                           <div className="flex flex-col gap-2">
-                            <Label>CTA link</Label>
+                            <Label>Button link</Label>
                             <Input
                               value={slide.href}
                               onChange={(event) =>

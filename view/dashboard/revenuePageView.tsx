@@ -22,7 +22,7 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { asRecord, asString } from "@/lib/page-content"
 import { showNotification } from "@/lib/showNotification"
 
@@ -51,6 +51,72 @@ const defaultLookups: LookupDraft[] = [
   },
 ]
 
+const defaultActions: ActionDraft[] = [
+  {
+    key: "action-notice",
+    intent: "notice",
+    title: "Pay a demand notice",
+    description: "Enter the number on your demand notice and pay your bill securely online.",
+  },
+  {
+    key: "action-bills",
+    intent: "bills",
+    title: "Check my bills",
+    description: "Use your RIN to see your demand notices, balances and due dates.",
+  },
+  {
+    key: "action-receipt",
+    intent: "receipt",
+    title: "Verify a payment",
+    description: "Confirm a payment is genuine using the receipt number on the receipt.",
+  },
+]
+
+const defaultSteps: StepDraft[] = [
+  {
+    key: "step-1",
+    label: "STEP 1",
+    title: "Find your notice",
+    description: "Locate the demand notice number or RIN on the notice delivered to your property.",
+  },
+  {
+    key: "step-2",
+    label: "STEP 2",
+    title: "Review your bill",
+    description: "Check the revenue type, amount, period and due date before you pay.",
+  },
+  {
+    key: "step-3",
+    label: "STEP 3",
+    title: "Pay securely",
+    description: "Choose card, bank transfer or USSD and complete your payment.",
+  },
+  {
+    key: "step-4",
+    label: "STEP 4",
+    title: "Get your receipt",
+    description: "Receive a receipt by SMS and email, and download a printable copy.",
+  },
+]
+
+const defaultQuestions: QuestionDraft[] = [
+  {
+    key: "question-1",
+    question: "What is a demand notice and why did I receive one?",
+    answer: "[Answer to be provided by the Revenue Office.]",
+  },
+  { key: "question-2", question: "I have lost my demand notice. How can I pay?", answer: "" },
+  { key: "question-3", question: "How do I get my receipt after paying?", answer: "" },
+  { key: "question-4", question: "How can I check that a receipt is genuine?", answer: "" },
+  { key: "question-5", question: "What happens if I pay after the due date?", answer: "" },
+]
+
+const paymentChoices = [
+  { value: "notice", label: "Pay a notice" },
+  { value: "bills", label: "Check my bills" },
+  { value: "receipt", label: "Verify a payment" },
+] as const
+
 export function RevenuePageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
@@ -72,9 +138,9 @@ export function RevenuePageView() {
   )
   const [officeEmail, setOfficeEmail] = useState("revenue@ikorodunorthlcda.lg.gov.ng")
   const [lookups, setLookups] = useState<LookupDraft[]>(defaultLookups)
-  const [actions, setActions] = useState<ActionDraft[]>([])
-  const [steps, setSteps] = useState<StepDraft[]>([])
-  const [questions, setQuestions] = useState<QuestionDraft[]>([])
+  const [actions, setActions] = useState<ActionDraft[]>(defaultActions)
+  const [steps, setSteps] = useState<StepDraft[]>(defaultSteps)
+  const [questions, setQuestions] = useState<QuestionDraft[]>(defaultQuestions)
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
@@ -115,41 +181,46 @@ export function RevenuePageView() {
               })
             : defaultLookups
         )
+        const actionItems = Array.isArray(content.actions) ? content.actions : []
         setActions(
-          (Array.isArray(content.actions) ? content.actions : []).map(
-            (item, index) => {
-              const action = asRecord(item)
-              return {
-                key: `action-${index}`,
-                intent: asString(action.intent, "notice"),
-                title: asString(action.title),
-                description: asString(action.description),
-              }
-            }
-          )
+          actionItems.length
+            ? actionItems.map((item, index) => {
+                const action = asRecord(item)
+                return {
+                  key: `action-${index}`,
+                  intent: asString(action.intent, "notice"),
+                  title: asString(action.title),
+                  description: asString(action.description),
+                }
+              })
+            : defaultActions
         )
+        const stepItems = Array.isArray(content.steps) ? content.steps : []
         setSteps(
-          (Array.isArray(content.steps) ? content.steps : []).map((item, index) => {
-            const step = asRecord(item)
-            return {
-              key: `step-${index}`,
-              label: asString(step.label, `STEP ${index + 1}`),
-              title: asString(step.title),
-              description: asString(step.description),
-            }
-          })
+          stepItems.length
+            ? stepItems.map((item, index) => {
+                const step = asRecord(item)
+                return {
+                  key: `step-${index}`,
+                  label: asString(step.label, `STEP ${index + 1}`),
+                  title: asString(step.title),
+                  description: asString(step.description),
+                }
+              })
+            : defaultSteps
         )
+        const questionItems = Array.isArray(content.questions) ? content.questions : []
         setQuestions(
-          (Array.isArray(content.questions) ? content.questions : []).map(
-            (item, index) => {
-              const question = asRecord(item)
-              return {
-                key: `question-${index}`,
-                question: asString(question.question),
-                answer: asString(question.answer),
-              }
-            }
-          )
+          questionItems.length
+            ? questionItems.map((item, index) => {
+                const question = asRecord(item)
+                return {
+                  key: `question-${index}`,
+                  question: asString(question.question),
+                  answer: asString(question.answer),
+                }
+              })
+            : defaultQuestions
         )
         const rest = { ...content }
         delete rest.hero
@@ -165,6 +236,10 @@ export function RevenuePageView() {
         if (caught instanceof ApiError && caught.statusCode === 401) {
           saveReturnPath()
           router.replace("/auth/signin")
+          return
+        }
+        if (isMissingPage(caught)) {
+          setLoadError("")
           return
         }
         setLoadError(failure(caught))
@@ -346,6 +421,20 @@ export function RevenuePageView() {
           getKey={(item) => item.key}
           renderItem={(item, _index, update) => (
             <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2">
+                <Label>Payment type</Label>
+                <select
+                  className="h-10 rounded-md border bg-background px-3 text-sm"
+                  value={item.intent}
+                  onChange={(event) => update({ intent: event.target.value })}
+                >
+                  {paymentChoices.map((choice) => (
+                    <option key={choice.value} value={choice.value}>
+                      {choice.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="flex flex-col gap-2">
                 <Label>Title</Label>
                 <Input
