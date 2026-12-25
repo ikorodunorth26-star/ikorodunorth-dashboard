@@ -33,6 +33,7 @@ import {
   type TeamGroup,
 } from "@/lib"
 import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { profileHighlightDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 const teams: TeamGroup[] = ["executive", "council", "management", "nulge"]
@@ -92,8 +93,14 @@ export function PersonForm({
         setSlug(person.slug)
         setTitle(person.title)
         setBio(person.bio)
-        setHighlightsSupported(Array.isArray(person.highlights))
-        setHighlights((person.highlights ?? []).join("\n"))
+        const storedHighlights = person.highlights
+        setHighlightsSupported(Array.isArray(storedHighlights))
+        setHighlights(
+          (Array.isArray(storedHighlights)
+            ? storedHighlights
+            : profileHighlightDefaults[person.slug] ?? []
+          ).join("\n"),
+        )
         setEmail(person.email ?? "")
         setPhone(person.phone ?? "")
         setWard(person.ward ?? "")
@@ -307,21 +314,22 @@ export function PersonForm({
                     only — no empty profile page is shown.
                   </p>
                 </div>
-                {highlightsSupported ? (
-                  <div className="flex flex-col gap-2 sm:col-span-2">
-                    <Label htmlFor="highlights">At a glance</Label>
-                    <Textarea
-                      id="highlights"
-                      value={highlights}
-                      rows={4}
-                      onChange={(event) => setHighlights(event.target.value)}
-                      placeholder="One highlight per line"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Short points shown on the public profile. Leave blank if this person has none.
-                    </p>
-                  </div>
-                ) : null}
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <Label htmlFor="highlights">At a glance</Label>
+                  <Textarea
+                    id="highlights"
+                    value={highlights}
+                    rows={4}
+                    onChange={(event) => setHighlights(event.target.value)}
+                    placeholder="One highlight per line"
+                    disabled={!highlightsSupported}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {highlightsSupported
+                      ? "Short points shown on the public profile. Leave blank if this person has none."
+                      : "These public profile points are shown here. They can be saved after the profile update is live on the server."}
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>

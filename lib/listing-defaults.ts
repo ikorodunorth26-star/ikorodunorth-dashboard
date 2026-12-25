@@ -120,6 +120,30 @@ export const departmentDetailDefaults = {
   profileLabel: "View profile",
 }
 
+export const profileHighlightDefaults: Record<string, string[]> = {
+  "mayor-ameen-olawale-ibrahim-apanisile": [
+    "HND Town & Regional Planning (Federal Polytechnic Ilaro); B.Sc Building Survey & Property Management (University of Bolton, UK); MBA Finance (LAUTECH).",
+    "Eight years as Vice Chairman before election as Executive Chairman in July 2025.",
+    "Leads the New Deal agenda across infrastructure, health, education, sanitation and opportunity.",
+    "Selected for the Global Climate Change Champion Award at COP 31 (Turkey, 2026).",
+  ],
+  "hon-adesanya-mathew-aliu": [
+    "Former Secretary to Ikorodu North LCDA (SLG).",
+    "Former Supervisory Councillor, including Supervisor for Education.",
+    "Elected Vice Chairman on the APC APA-MATH ticket in July 2025.",
+  ],
+  "hon-mathew-aliu-adesanya": [
+    "Former Secretary to Ikorodu North LCDA (SLG).",
+    "Former Supervisory Councillor, including Supervisor for Education.",
+    "Elected Vice Chairman on the APC APA-MATH ticket in July 2025.",
+  ],
+  "hon-benson-titilayo-abosede": [
+    "Councillor for Ward E2 Erikorodo; elected Leader of the House in July 2025.",
+    "Facilitated SPEED UP LAGOS skills training for 500+ residents in Maya, Erikorodo.",
+    "Focus on entrepreneurship, poverty reduction and community development.",
+  ],
+}
+
 export const profileCopyDefaults = {
   label: "Profiles",
   biographyHeading: "Biography",

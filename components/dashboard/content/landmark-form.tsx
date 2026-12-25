@@ -50,6 +50,7 @@ export function LandmarkForm({ id }: { id?: string }) {
   const [group, setGroup] = useState<LandmarkGroup>("community")
   const [summary, setSummary] = useState("")
   const [caption, setCaption] = useState("")
+  const [imageAlt, setImageAlt] = useState("")
   const [sortOrder, setSortOrder] = useState(0)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
   const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
@@ -67,6 +68,7 @@ export function LandmarkForm({ id }: { id?: string }) {
         setGroup(landmark.group)
         setSummary(landmark.summary)
         setCaption(landmark.caption ?? "")
+        setImageAlt(landmark.image?.alt ?? "")
         setSortOrder(landmark.sortOrder)
         setStatus(landmark.status)
         setLoadedStatus(landmark.status)
@@ -110,7 +112,7 @@ export function LandmarkForm({ id }: { id?: string }) {
         sortOrder,
         status,
         imageId: image?.mediaId ?? null,
-        imageAlt: title.trim() || undefined,
+        imageAlt: imageAlt.trim() || image?.alt || title.trim() || undefined,
       }
       const result = id
         ? await updateLandmark(id, payload)
@@ -208,6 +210,15 @@ export function LandmarkForm({ id }: { id?: string }) {
               <Label htmlFor="caption">Caption</Label>
               <Input id="caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
             </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="imageAlt">Photo description</Label>
+              <Input
+                id="imageAlt"
+                value={imageAlt}
+                onChange={(e) => setImageAlt(e.target.value)}
+                placeholder="Describe the photograph for screen readers"
+              />
+            </div>
           </CardContent>
         </Card>
         <div className="flex flex-col gap-6">
@@ -216,7 +227,14 @@ export function LandmarkForm({ id }: { id?: string }) {
               <CardTitle>Image</CardTitle>
             </CardHeader>
             <CardContent>
-              <FeaturedImageField image={image} title={title} onImage={setImage} />
+              <FeaturedImageField
+                image={image}
+                title={imageAlt || title}
+                onImage={(next) => {
+                  setImage(next)
+                  if (next?.alt && !imageAlt.trim()) setImageAlt(next.alt)
+                }}
+              />
             </CardContent>
           </Card>
           <Card>

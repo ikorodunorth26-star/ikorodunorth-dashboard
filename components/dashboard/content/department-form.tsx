@@ -63,7 +63,7 @@ export function DepartmentForm({ id }: { id?: string }) {
   const [slug, setSlug] = useState("")
   const [description, setDescription] = useState("")
   const [email, setEmail] = useState("")
-  const [phone, setPhone] = useState("+234 XXX XXX XXXX")
+  const [phone, setPhone] = useState("")
   const [icon, setIcon] = useState<string>("userRoundCog")
   const [group, setGroup] = useState<DepartmentGroup>("department")
   const [health, setHealth] = useState(false)
@@ -288,7 +288,7 @@ export function DepartmentForm({ id }: { id?: string }) {
                     id="phone"
                     value={phone}
                     onChange={(event) => setPhone(event.target.value)}
-                    required
+                    placeholder="Leave blank if this desk has no public number"
                   />
                 </div>
               </div>
