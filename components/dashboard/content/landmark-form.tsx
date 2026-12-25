@@ -8,6 +8,7 @@ import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -28,6 +29,7 @@ import {
   type ContentStatus,
   type LandmarkGroup,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const groups = Object.keys(landmarkGroupLabels) as LandmarkGroup[]
@@ -47,6 +49,7 @@ export function LandmarkForm({ id }: { id?: string }) {
   const [caption, setCaption] = useState("")
   const [sortOrder, setSortOrder] = useState(0)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [image, setImage] = useState<ImageDraft | null>(null)
 
   useEffect(() => {
@@ -63,6 +66,7 @@ export function LandmarkForm({ id }: { id?: string }) {
         setCaption(landmark.caption ?? "")
         setSortOrder(landmark.sortOrder)
         setStatus(landmark.status)
+        setLoadedStatus(landmark.status)
         setImage(
           landmark.image
             ? {
@@ -91,6 +95,7 @@ export function LandmarkForm({ id }: { id?: string }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const payload = {
@@ -109,8 +114,9 @@ export function LandmarkForm({ id }: { id?: string }) {
         : await createLandmark(payload)
       showNotification({
         type: "success",
-        message: id ? "Landmark saved" : "Landmark created",
+        message: savedForWebsite(id ? "Landmark saved" : "Landmark created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/pages/landmarks/${result.landmark.id}`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -205,14 +211,7 @@ export function LandmarkForm({ id }: { id?: string }) {
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
               />
-              <select
-                value={status}
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                onChange={(e) => setStatus(e.target.value as ContentStatus)}
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+              <StatusSelect value={status} onChange={setStatus} />
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save landmark" : "Create landmark"}
               </Button>

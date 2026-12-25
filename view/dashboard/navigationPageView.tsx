@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 
 import { PageDocumentShell } from "@/components/dashboard/content/page-document-shell"
 import { RepeatableList } from "@/components/dashboard/content/repeatable-list"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   ApiError,
   getPage,
@@ -22,41 +22,32 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import {
-  asRecord,
-  asString,
-  listToLines,
-  linesToList,
-} from "@/lib/page-content"
+import { asRecord, asString } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
-type LinkDraft = { label: string; href: string }
+type LinkDraft = { key: string; label: string; href: string }
 type NavDraft = {
   key: string
   label: string
   href: string
-  childrenText: string
+  children: LinkDraft[]
 }
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Request failed"
 }
 
-function parseChildren(text: string): LinkDraft[] {
-  return linesToList(text).map((line) => {
-    const [label, href] = line.split("|").map((part) => part.trim())
-    return { label: label || "", href: href || "" }
+function readChildren(children: unknown): LinkDraft[] {
+  if (!Array.isArray(children)) return []
+  return children.map((item) => {
+    const link = asRecord(item)
+    return {
+      key: crypto.randomUUID(),
+      label: asString(link.label),
+      href: asString(link.href),
+    }
   })
-}
-
-function formatChildren(children: unknown): string {
-  if (!Array.isArray(children)) return ""
-  return children
-    .map((item) => {
-      const link = asRecord(item)
-      return `${asString(link.label)} | ${asString(link.href)}`
-    })
-    .join("\n")
 }
 
 export function NavigationPageView() {
@@ -67,6 +58,7 @@ export function NavigationPageView() {
   const [title, setTitle] = useState("Primary navigation")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [primary, setPrimary] = useState<NavDraft[]>([])
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
@@ -80,6 +72,7 @@ export function NavigationPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setPrimary(
           (Array.isArray(content.primary) ? content.primary : []).map(
             (item, index) => {
@@ -88,7 +81,7 @@ export function NavigationPageView() {
                 key: `nav-${index}-${asString(nav.label)}`,
                 label: asString(nav.label),
                 href: asString(nav.href),
-                childrenText: formatChildren(nav.children),
+                children: readChildren(nav.children),
               }
             },
           ),
@@ -113,6 +106,7 @@ export function NavigationPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("navigation", {
@@ -123,9 +117,12 @@ export function NavigationPageView() {
         content: {
           ...restContent,
           primary: primary.map((item) => {
-            const children = parseChildren(item.childrenText).filter(
-              (child) => child.label || child.href,
-            )
+            const children = item.children
+              .map((child) => ({
+                label: child.label.trim(),
+                href: child.href.trim(),
+              }))
+              .filter((child) => child.label || child.href)
             if (children.length) {
               return {
                 label: item.label.trim(),
@@ -139,7 +136,10 @@ export function NavigationPageView() {
           }),
         },
       })
-      showNotification({ type: "success", message: "Navigation saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Header saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -171,14 +171,14 @@ export function NavigationPageView() {
     >
       <RepeatableList
         title="Primary navigation"
-        description="Top-level items. For dropdowns, leave the href blank and add children as Label | /path lines."
+        description="Top-level items. For a dropdown, leave the link blank and add child links below."
         items={primary}
         onChange={setPrimary}
         createItem={() => ({
           key: crypto.randomUUID(),
           label: "",
           href: "/",
-          childrenText: "",
+          children: [],
         })}
         addLabel="Add nav item"
         getKey={(item) => item.key}
@@ -193,26 +193,91 @@ export function NavigationPageView() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label>Href (leave blank for dropdown)</Label>
+                <Label>Link (leave blank for a dropdown)</Label>
                 <Input
                   value={item.href}
                   onChange={(event) => update({ href: event.target.value })}
+                  placeholder="/about"
                 />
               </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <Label>Dropdown children</Label>
-              <Textarea
-                rows={4}
-                value={item.childrenText}
-                onChange={(event) =>
-                  update({ childrenText: event.target.value })
-                }
-                placeholder={"About & History | /about\nDepartments | /government/departments"}
-              />
-              <p className="text-xs text-muted-foreground">
-                One child per line using <code>Label | /path</code>.
-              </p>
+            <div className="flex flex-col gap-3 rounded-xl border bg-background p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Dropdown links</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    update({
+                      children: [
+                        ...item.children,
+                        { key: crypto.randomUUID(), label: "", href: "/" },
+                      ],
+                    })
+                  }
+                >
+                  Add dropdown link
+                </Button>
+              </div>
+              {item.children.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No dropdown links. This item opens its own page.
+                </p>
+              ) : (
+                item.children.map((child, childIndex) => (
+                  <div key={child.key} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div className="flex flex-col gap-2">
+                      <Label>Label</Label>
+                      <Input
+                        value={child.label}
+                        onChange={(event) =>
+                          update({
+                            children: item.children.map((entry) =>
+                              entry.key === child.key
+                                ? { ...entry, label: event.target.value }
+                                : entry,
+                            ),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Label>Link</Label>
+                      <Input
+                        value={child.href}
+                        onChange={(event) =>
+                          update({
+                            children: item.children.map((entry) =>
+                              entry.key === child.key
+                                ? { ...entry, href: event.target.value }
+                                : entry,
+                            ),
+                          })
+                        }
+                        placeholder="/about"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          update({
+                            children: item.children.filter(
+                              (entry) => entry.key !== child.key,
+                            ),
+                          })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                    <p className="sr-only">Dropdown link {childIndex + 1}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}

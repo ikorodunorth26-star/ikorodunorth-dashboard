@@ -10,9 +10,16 @@ import {
   Building03Icon,
   DashboardSquare01Icon,
   File01Icon,
+  Home01Icon,
+  Image01Icon,
   Invoice01Icon,
+  LandmarkIcon,
+  Layout01Icon,
+  Legal01Icon,
   Logout01Icon,
+  MapsLocation01Icon,
   News01Icon,
+  Settings01Icon,
   UserAdd01Icon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons"
@@ -55,29 +62,111 @@ import {
   type AuthSession,
 } from "@/lib"
 
-const navigation = [
-  { href: "/dashboard", label: "Overview", icon: DashboardSquare01Icon },
-  { href: "/dashboard/news", label: "News", icon: News01Icon },
-  { href: "/dashboard/projects", label: "Projects", icon: Briefcase01Icon },
-  { href: "/dashboard/people", label: "People", icon: UserGroupIcon },
+type NavItem = {
+  href: string
+  label: string
+  icon: typeof DashboardSquare01Icon
+  exact?: boolean
+  roles?: readonly string[]
+}
+
+const navigationGroups: Array<{ label: string; items: NavItem[] }> = [
   {
-    href: "/dashboard/pages/departments/items",
-    label: "Departments",
-    icon: Building03Icon,
+    label: "Council",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: DashboardSquare01Icon, exact: true },
+      { href: "/dashboard/news", label: "News", icon: News01Icon },
+      { href: "/dashboard/projects", label: "Projects", icon: Briefcase01Icon },
+      { href: "/dashboard/people", label: "People", icon: UserGroupIcon },
+      {
+        href: "/dashboard/pages/departments/items",
+        label: "Departments",
+        icon: Building03Icon,
+      },
+    ],
   },
-  { href: "/dashboard/pages", label: "Pages", icon: File01Icon },
-  { href: "/dashboard/revenue", label: "Revenue", icon: Invoice01Icon },
   {
-    href: "/dashboard/users",
-    label: "Users",
-    icon: UserAdd01Icon,
-    roles: ["SUPERADMIN"] as const,
+    label: "Website pages",
+    items: [
+      { href: "/dashboard/pages", label: "All pages", icon: File01Icon, exact: true },
+      { href: "/dashboard/pages/home", label: "Home", icon: Home01Icon },
+      { href: "/dashboard/pages/about", label: "About", icon: File01Icon },
+      { href: "/dashboard/pages/wards", label: "Wards", icon: MapsLocation01Icon },
+      { href: "/dashboard/pages/landmarks", label: "Landmarks", icon: LandmarkIcon },
+      { href: "/dashboard/pages/gallery", label: "Gallery", icon: Image01Icon },
+      { href: "/dashboard/revenue", label: "Revenue", icon: Invoice01Icon },
+      { href: "/dashboard/pages/legal", label: "Legal pages", icon: Legal01Icon },
+    ],
+  },
+  {
+    label: "Site settings",
+    items: [
+      { href: "/dashboard/pages/navigation", label: "Header", icon: Layout01Icon },
+      { href: "/dashboard/pages/footer", label: "Footer", icon: Layout01Icon },
+      {
+        href: "/dashboard/pages/site-config",
+        label: "Site settings",
+        icon: Settings01Icon,
+      },
+      { href: "/dashboard/media", label: "Media", icon: Image01Icon },
+      {
+        href: "/dashboard/users",
+        label: "Users",
+        icon: UserAdd01Icon,
+        roles: ["SUPERADMIN"],
+      },
+    ],
   },
 ]
 
-function isActive(pathname: string, href: string) {
-  if (href === "/dashboard") return pathname === href
-  return pathname.startsWith(href)
+const allNavigation = navigationGroups.flatMap((group) => group.items)
+
+const extraBreadcrumbs: NavItem[] = [
+  {
+    href: "/dashboard/pages/executive",
+    label: "Executive introduction",
+    icon: File01Icon,
+  },
+  {
+    href: "/dashboard/pages/legislative",
+    label: "Legislative introduction",
+    icon: File01Icon,
+  },
+  {
+    href: "/dashboard/pages/management",
+    label: "Management introduction",
+    icon: File01Icon,
+  },
+  {
+    href: "/dashboard/pages/contact",
+    label: "Contact",
+    icon: File01Icon,
+  },
+  {
+    href: "/dashboard/pages/suggest-project",
+    label: "Suggest a project",
+    icon: File01Icon,
+  },
+  {
+    href: "/dashboard/pages/departments",
+    label: "Departments page",
+    icon: Building03Icon,
+  },
+  {
+    href: "/dashboard/pages/wards/new",
+    label: "New ward",
+    icon: MapsLocation01Icon,
+  },
+  {
+    href: "/dashboard/pages/landmarks/new",
+    label: "New landmark",
+    icon: LandmarkIcon,
+  },
+]
+
+function isActive(pathname: string, item: NavItem) {
+  if (item.exact || item.href === "/dashboard") return pathname === item.href
+  return pathname === item.href || pathname.startsWith(`${item.href}/`)
 }
 
 function initials(firstName: string, lastName: string) {
@@ -88,14 +177,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const [session, setSession] = useState<AuthSession | null>(null)
-  const visibleNavigation = navigation.filter((item) => {
-    if (!("roles" in item) || !item.roles) return true
-    if (!session) return false
-    return item.roles.includes(session.user.role as (typeof item.roles)[number])
-  })
+  const visibleGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (!item.roles) return true
+        if (!session) return false
+        return item.roles.includes(session.user.role)
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
   const current =
-    visibleNavigation.find((item) => isActive(pathname, item.href)) ??
-    navigation[0]
+    [...allNavigation, ...extraBreadcrumbs].find((item) =>
+      isActive(pathname, item)
+    ) ?? allNavigation[0]
 
   useEffect(() => {
     const currentSession = readSession()
@@ -147,27 +242,29 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </SidebarMenu>
           </SidebarHeader>
           <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel>Council</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {visibleNavigation.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={isActive(pathname, item.href)}
-                        tooltip={item.label}
-                      >
-                        <Link href={item.href}>
-                          <HugeiconsIcon icon={item.icon} strokeWidth={2} />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            {visibleGroups.map((group) => (
+              <SidebarGroup key={group.label}>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActive(pathname, item)}
+                          tooltip={item.label}
+                        >
+                          <Link href={item.href}>
+                            <HugeiconsIcon icon={item.icon} strokeWidth={2} />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
           </SidebarContent>
           <SidebarFooter>
             <SidebarMenu>

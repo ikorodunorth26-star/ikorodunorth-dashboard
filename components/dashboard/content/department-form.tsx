@@ -8,6 +8,7 @@ import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,7 +31,12 @@ import {
   type ContentStatus,
   type DepartmentGroup,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import {
+  confirmPublishSave,
+  departmentIconLabel,
+  publicPageUrl,
+  savedForWebsite,
+} from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const groups = Object.keys(departmentGroupLabels) as DepartmentGroup[]
@@ -67,6 +73,7 @@ export function DepartmentForm({ id }: { id?: string }) {
   const [responsibilities, setResponsibilities] = useState("")
   const [sortOrder, setSortOrder] = useState(0)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [image, setImage] = useState<ImageDraft | null>(null)
   const [hrefTouched, setHrefTouched] = useState(false)
 
@@ -97,6 +104,7 @@ export function DepartmentForm({ id }: { id?: string }) {
         setResponsibilities((department.responsibilities ?? []).join("\n"))
         setSortOrder(department.sortOrder)
         setStatus(department.status)
+        setLoadedStatus(department.status)
         setImage(
           department.image
             ? {
@@ -125,6 +133,7 @@ export function DepartmentForm({ id }: { id?: string }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const resolvedSlug = slug.trim()
@@ -157,10 +166,17 @@ export function DepartmentForm({ id }: { id?: string }) {
       }
       if (id) {
         await updateDepartment(id, payload)
-        showNotification({ type: "success", message: "Department saved" })
+        showNotification({
+          type: "success",
+          message: savedForWebsite("Department saved"),
+        })
+        setLoadedStatus(status)
       } else {
         const created = await createDepartment(payload)
-        showNotification({ type: "success", message: "Department created" })
+        showNotification({
+          type: "success",
+          message: savedForWebsite("Department created"),
+        })
         router.replace(`/dashboard/pages/departments/items/${created.department.id}`)
         return
       }
@@ -285,14 +301,19 @@ export function DepartmentForm({ id }: { id?: string }) {
                   >
                     {departmentIconOptions.map((value) => (
                       <option key={value} value={value}>
-                        {value}
+                        {departmentIconLabel(value)}
                       </option>
                     ))}
+                    {departmentIconOptions.includes(
+                      icon as (typeof departmentIconOptions)[number]
+                    ) ? null : (
+                      <option value={icon}>{departmentIconLabel(icon)}</option>
+                    )}
                   </select>
                 </div>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="href">Public profile href</Label>
+                <Label htmlFor="href">Public profile link</Label>
                 <Input
                   id="href"
                   value={publicHref}
@@ -304,7 +325,7 @@ export function DepartmentForm({ id }: { id?: string }) {
                 />
                 {publicHref.trim() ? (
                   <a
-                    href={`${publicSiteUrl}${publicHref.trim().startsWith("/") ? "" : "/"}${publicHref.trim()}`}
+                    href={publicPageUrl(publicHref.trim())}
                     target="_blank"
                     rel="noreferrer"
                     className="text-xs text-muted-foreground underline-offset-2 hover:underline"
@@ -395,17 +416,11 @@ export function DepartmentForm({ id }: { id?: string }) {
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
+                <StatusSelect
                   id="status"
-                  className="h-10 rounded-md border bg-background px-3 text-sm"
                   value={status}
-                  onChange={(event) =>
-                    setStatus(event.target.value as ContentStatus)
-                  }
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                  onChange={setStatus}
+                />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="sortOrder">Sort order</Label>

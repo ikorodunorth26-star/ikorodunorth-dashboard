@@ -27,8 +27,8 @@ export type {
   ProjectInput,
   ProjectRecord,
 } from "./content"
-export { uploadImage } from "./media"
-export type { UploadedImage } from "./media"
+export { listMedia, uploadImage } from "./media"
+export type { MediaFile, UploadedImage } from "./media"
 export {
   createPerson,
   deletePerson,

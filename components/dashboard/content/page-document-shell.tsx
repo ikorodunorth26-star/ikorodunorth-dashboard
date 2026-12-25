@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from "react"
 import Link from "next/link"
 
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { ContentStatus } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 type PageDocumentShellProps = {
   heading: string
@@ -26,7 +27,7 @@ type PageDocumentShellProps = {
   status: ContentStatus
   onStatusChange: (status: ContentStatus) => void
   onSave: (event: FormEvent) => void
-  children: ReactNode
+  children?: ReactNode
   label?: string
   onLabelChange?: (value: string) => void
   title?: string
@@ -74,11 +75,11 @@ export function PageDocumentShell({
           {publicPath ? (
             <Button variant="outline" asChild>
               <a
-                href={`${publicSiteUrl}${publicPath}`}
+                href={publicPageUrl(publicPath)}
                 target="_blank"
                 rel="noreferrer"
               >
-                Public URL
+                Public page
               </a>
             </Button>
           ) : null}
@@ -93,15 +94,15 @@ export function PageDocumentShell({
           {showPageChrome ? (
             <Card>
               <CardHeader>
-                <CardTitle>Page chrome</CardTitle>
+                <CardTitle>Page introduction</CardTitle>
                 <CardDescription>
-                  Label, title and short description shown with this surface.
+                  The small heading, page title and short introduction visitors see at the top of the page.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {onLabelChange ? (
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="page-label">Label</Label>
+                    <Label htmlFor="page-label">Small heading</Label>
                     <Input
                       id="page-label"
                       value={label ?? ""}
@@ -111,7 +112,7 @@ export function PageDocumentShell({
                 ) : null}
                 {onTitleChange ? (
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="page-title">Title</Label>
+                    <Label htmlFor="page-title">Page title</Label>
                     <Textarea
                       id="page-title"
                       rows={2}
@@ -122,7 +123,7 @@ export function PageDocumentShell({
                 ) : null}
                 {onDescriptionChange ? (
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="page-description">Description</Label>
+                    <Label htmlFor="page-description">Short introduction</Label>
                     <Textarea
                       id="page-description"
                       rows={3}
@@ -144,21 +145,19 @@ export function PageDocumentShell({
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="page-status">Status</Label>
-              <select
+              <StatusSelect
                 id="page-status"
-                className="h-10 rounded-md border bg-background px-3 text-sm"
                 value={status}
-                onChange={(event) =>
-                  onStatusChange(event.target.value as ContentStatus)
-                }
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+                onChange={onStatusChange}
+              />
             </div>
             {sidebarNote ? (
               <p className="text-xs leading-5 text-muted-foreground">{sidebarNote}</p>
-            ) : null}
+            ) : (
+              <p className="text-xs leading-5 text-muted-foreground">
+                After you save published content, the website updates automatically.
+              </p>
+            )}
             <Button type="submit" disabled={saving}>
               {saving ? "Saving" : "Save changes"}
             </Button>

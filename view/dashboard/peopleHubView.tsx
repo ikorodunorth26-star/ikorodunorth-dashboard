@@ -14,7 +14,7 @@ import {
   type PersonRecord,
   type TeamGroup,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 const teams: TeamGroup[] = ["executive", "council", "management", "nulge"]
 
@@ -115,7 +115,7 @@ export function PeopleHubView() {
                   </Button>
                   <Button variant="outline" asChild>
                     <a
-                      href={`${publicSiteUrl}${meta.publicPath}`}
+                      href={publicPageUrl(meta.publicPath)}
                       target="_blank"
                       rel="noreferrer"
                     >

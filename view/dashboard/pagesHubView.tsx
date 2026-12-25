@@ -4,7 +4,7 @@ import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 const pageSections = [
   {
@@ -45,7 +45,7 @@ const pageSections = [
     publicPath: "/government/departments",
     eyebrow: "Services",
     title: "Departments page",
-    description: "Directory chrome, filters and reach steps for the departments page.",
+    description: "Page introduction, filters and contact steps for the departments directory.",
     tone: "from-[#2e3d4a] to-[#4e6a7a]",
   },
   {
@@ -66,19 +66,67 @@ const pageSections = [
       "The five ward pages: overview, facilities, local projects and concern CTAs.",
     tone: "from-[#2e4a3d] to-[#4e7a6a]",
   },
+  {
+    href: "/dashboard/pages/gallery",
+    publicPath: "/gallery",
+    eyebrow: "Photographs",
+    title: "Gallery",
+    description: "Small heading, page title and short introduction for the gallery.",
+    tone: "from-[#24362f] to-[#4d6a5c]",
+  },
+  {
+    href: "/dashboard/revenue",
+    publicPath: "/revenue",
+    eyebrow: "Payments",
+    title: "Revenue",
+    description: "Welcome copy, payment actions, steps and questions for the revenue page.",
+    tone: "from-[#173d32] to-[#3d6a48]",
+  },
+  {
+    href: "/dashboard/pages/legal",
+    publicPath: "/privacy-policy",
+    eyebrow: "Policies",
+    title: "Legal pages",
+    description: "Privacy policy, accessibility statement and terms of use.",
+    tone: "from-[#2a2438] to-[#534868]",
+  },
+  {
+    href: "/dashboard/pages/executive",
+    publicPath: "/government/executive-council",
+    eyebrow: "Leadership",
+    title: "Executive introduction",
+    description: "Small heading, page title and short introduction for Executive Council.",
+    tone: "from-[#1f3b4d] to-[#3d5a6a]",
+  },
+  {
+    href: "/dashboard/pages/legislative",
+    publicPath: "/government/legislative-house",
+    eyebrow: "House",
+    title: "Legislative introduction",
+    description: "Small heading, page title and short introduction for Legislative House.",
+    tone: "from-[#2e3d4a] to-[#4e6270]",
+  },
+  {
+    href: "/dashboard/pages/management",
+    publicPath: "/government/management-team",
+    eyebrow: "Administration",
+    title: "Management introduction",
+    description: "Small heading, page title and short introduction for Management Team.",
+    tone: "from-[#2e3a2e] to-[#4e6a4e]",
+  },
 ] as const
 
 const chromeSections = [
   {
     href: "/dashboard/pages/navigation",
-    eyebrow: "Chrome",
+    eyebrow: "Site header",
     title: "Header",
     description: "Primary navigation and Government dropdown links.",
     tone: "from-[#1a2e28] to-[#355a4c]",
   },
   {
     href: "/dashboard/pages/footer",
-    eyebrow: "Chrome",
+    eyebrow: "Site footer",
     title: "Footer",
     description: "Headline, CTA, explore links, contact block and legal links.",
     tone: "from-[#1a2428] to-[#35485a]",
@@ -148,7 +196,7 @@ function SectionGrid({
                 {section.publicPath ? (
                   <Button variant="outline" asChild>
                     <a
-                      href={`${publicSiteUrl}${section.publicPath}`}
+                      href={publicPageUrl(section.publicPath)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -174,8 +222,8 @@ export function PagesHubView() {
         </p>
         <h1 className="text-3xl font-semibold tracking-tight">Pages</h1>
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Edit public pages, site chrome and directory collections without touching
-          the website codebase.
+          Edit public pages, header, footer and directory collections without
+          touching the website codebase.
         </p>
       </div>
 

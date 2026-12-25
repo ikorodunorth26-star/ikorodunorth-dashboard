@@ -29,6 +29,7 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type LinkDraft = { label: string; href: string }
@@ -46,6 +47,7 @@ export function FooterPageView() {
   const [title, setTitle] = useState("Site footer")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [headline, setHeadline] = useState("")
   const [ctaLabel, setCtaLabel] = useState("")
   const [ctaHref, setCtaHref] = useState("/contact")
@@ -75,6 +77,7 @@ export function FooterPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setHeadline(asString(content.headline))
         setCtaLabel(asString(cta.label, "Get in touch"))
         setCtaHref(asString(cta.href, "/contact"))
@@ -140,6 +143,7 @@ export function FooterPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const cleanedSocial = socialLinks
@@ -193,7 +197,7 @@ export function FooterPageView() {
           },
         },
       })
-      showNotification({ type: "success", message: "Footer saved" })
+      showNotification({ type: "success", message: savedForWebsite("Footer saved") })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -286,7 +290,7 @@ export function FooterPageView() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>Href</Label>
+              <Label>Link</Label>
               <Input
                 value={item.href}
                 onChange={(event) => update({ href: event.target.value })}
@@ -319,7 +323,7 @@ export function FooterPageView() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>Phone href</Label>
+              <Label>Phone link</Label>
               <Input
                 value={phoneHref}
                 onChange={(event) => setPhoneHref(event.target.value)}
@@ -397,7 +401,7 @@ export function FooterPageView() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>Href</Label>
+              <Label>Link</Label>
               <Input
                 value={item.href}
                 onChange={(event) => update({ href: event.target.value })}

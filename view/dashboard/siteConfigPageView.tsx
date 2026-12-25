@@ -22,6 +22,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -39,6 +40,7 @@ export function SiteConfigPageView() {
   const [title, setTitle] = useState("Shared site settings")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [phones, setPhones] = useState<PhoneDraft[]>([])
   const [generalEmail, setGeneralEmail] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
@@ -58,6 +60,7 @@ export function SiteConfigPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setPhones(
           (Array.isArray(content.phones) ? content.phones : []).map((item) => {
             const phone = asRecord(item)
@@ -100,6 +103,7 @@ export function SiteConfigPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const cleanedSocial = socialLinks
@@ -135,7 +139,10 @@ export function SiteConfigPageView() {
           socialLinks: cleanedSocial,
         },
       })
-      showNotification({ type: "success", message: "Site settings saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Site settings saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -164,7 +171,7 @@ export function SiteConfigPageView() {
       onTitleChange={setTitle}
       description={description}
       onDescriptionChange={setDescription}
-      sidebarNote="These values feed multiple public surfaces once the website reads the API."
+      sidebarNote="These details appear on contact, header and footer. After you save published content, the website updates automatically."
     >
       <RepeatableList
         title="Shared phones"

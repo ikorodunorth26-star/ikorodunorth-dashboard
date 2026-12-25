@@ -1,12 +1,7 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-section"
+import { RevenuePageView } from "@/view/dashboard/revenuePageView"
 
 const RevenuePage = () => {
-  return (
-    <DashboardSection
-      title="Revenue"
-      summary="Demand notices, receipts and revenue records will be managed here."
-    />
-  )
+  return <RevenuePageView />
 }
 
 export default RevenuePage

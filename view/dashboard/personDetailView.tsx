@@ -13,7 +13,7 @@ import {
   teamMeta,
   type PersonRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Request failed"
@@ -69,7 +69,7 @@ export function PersonDetailView({ id }: { id: string }) {
   }
 
   const meta = teamMeta[person.team]
-  const publicUrl = `${publicSiteUrl}${meta.publicPath}`
+  const publicUrl = publicPageUrl(meta.publicPath)
 
   return (
     <div className="flex flex-col gap-8">
@@ -126,7 +126,7 @@ export function PersonDetailView({ id }: { id: string }) {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" asChild>
                 <a href={publicUrl} target="_blank" rel="noreferrer">
-                  Public URL
+                  Public page
                 </a>
               </Button>
               <Button asChild>

@@ -8,6 +8,17 @@ export type UploadedImage = {
   height: number | null
 }
 
+export type MediaFile = UploadedImage & {
+  originalName?: string
+  createdAt?: string
+  format?: string
+  bytes?: number
+}
+
+export function listMedia() {
+  return apiRequest<{ files: MediaFile[] }>("/v1/media")
+}
+
 export async function uploadImage(file: File, alt?: string): Promise<UploadedImage> {
   const body = new FormData()
   body.append("file", file)

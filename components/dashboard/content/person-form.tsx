@@ -8,6 +8,7 @@ import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,6 +31,7 @@ import {
   type PersonInput,
   type TeamGroup,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const teams: TeamGroup[] = ["executive", "council", "management", "nulge"]
@@ -70,6 +72,7 @@ export function PersonForm({
   const [sortOrder, setSortOrder] = useState(0)
   const [isLead, setIsLead] = useState(false)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [portrait, setPortrait] = useState<ImageDraft | null>(null)
 
   useEffect(() => {
@@ -90,6 +93,7 @@ export function PersonForm({
         setSortOrder(person.sortOrder)
         setIsLead(person.isLead)
         setStatus(person.status)
+        setLoadedStatus(person.status)
         setPortrait(
           person.portrait
             ? {
@@ -137,6 +141,7 @@ export function PersonForm({
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const result = id
@@ -144,8 +149,9 @@ export function PersonForm({
         : await createPerson(payload())
       showNotification({
         type: "success",
-        message: id ? "Person saved" : "Person created",
+        message: savedForWebsite(id ? "Person saved" : "Person created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/people/${result.person.id}/edit`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -344,17 +350,7 @@ export function PersonForm({
               </label>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
-                  id="status"
-                  value={status}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                  onChange={(event) =>
-                    setStatus(event.target.value as ContentStatus)
-                  }
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                <StatusSelect id="status" value={status} onChange={setStatus} />
               </div>
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save person" : "Create person"}

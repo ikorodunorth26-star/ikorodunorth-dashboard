@@ -29,6 +29,7 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -45,6 +46,7 @@ export function ContactPageView() {
   const [title, setTitle] = useState("Get in touch")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [phones, setPhones] = useState<PhoneDraft[]>([])
   const [generalEmail, setGeneralEmail] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
@@ -61,6 +63,7 @@ export function ContactPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setPhones(
           (Array.isArray(content.phones) ? content.phones : []).map((item) => {
             const phone = asRecord(item)
@@ -91,6 +94,7 @@ export function ContactPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("contact", {
@@ -112,7 +116,10 @@ export function ContactPageView() {
           enquiryTopics: linesToList(enquiryTopics),
         },
       })
-      showNotification({ type: "success", message: "Contact page saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Contact page saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {

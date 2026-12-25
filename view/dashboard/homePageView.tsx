@@ -11,10 +11,12 @@ import {
   Delete02Icon,
 } from "@hugeicons/core-free-icons"
 
+import { ImageFocusField } from "@/components/dashboard/content/image-focus-field"
 import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -33,7 +35,7 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmPublishSave, publicPageUrl, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type HeroDraft = {
@@ -116,6 +118,7 @@ export function HomePageView() {
   const [title, setTitle] = useState("Home")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
   const [hero, setHero] = useState<HeroDraft>({
     headline: "Welcome to\nIkorodu North",
@@ -142,6 +145,7 @@ export function HomePageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setHero({
           headline: asString(heroContent.headline, "Welcome to\nIkorodu North"),
           description: asString(heroContent.description),
@@ -171,12 +175,10 @@ export function HomePageView() {
           }),
         )
 
-        const {
-          hero: _hero,
-          editorialSlides: _slides,
-          heroBackground: _bg,
-          ...rest
-        } = content
+        const rest = { ...content }
+        delete rest.hero
+        delete rest.editorialSlides
+        delete rest.heroBackground
         setRestContent(rest)
       })
       .catch((caught: unknown) => {
@@ -214,6 +216,7 @@ export function HomePageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("home", {
@@ -241,7 +244,7 @@ export function HomePageView() {
           })),
         },
       })
-      showNotification({ type: "success", message: "Home page saved" })
+      showNotification({ type: "success", message: savedForWebsite("Home page saved") })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -273,8 +276,8 @@ export function HomePageView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <a href={`${publicSiteUrl}/`} target="_blank" rel="noreferrer">
-              Public URL
+            <a href={publicPageUrl("/")} target="_blank" rel="noreferrer">
+              Public page
             </a>
           </Button>
           <Button type="submit" disabled={saving}>
@@ -344,20 +347,13 @@ export function HomePageView() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="hero-focus">Image focus class</Label>
-                  <Input
-                    id="hero-focus"
-                    value={hero.imageClassName}
-                    onChange={(event) =>
-                      setHero((current) => ({
-                        ...current,
-                        imageClassName: event.target.value,
-                      }))
-                    }
-                    placeholder="object-cover object-[center_42%]"
-                  />
-                </div>
+                <ImageFocusField
+                  id="hero-focus"
+                  className={hero.imageClassName}
+                  onClassName={(imageClassName) =>
+                    setHero((current) => ({ ...current, imageClassName }))
+                  }
+                />
               </div>
               <FeaturedImageField
                 title={hero.headline.replace(/\n/g, " ") || "Welcome slide"}
@@ -478,17 +474,13 @@ export function HomePageView() {
                             />
                           </div>
                         </div>
-                        <div className="flex flex-col gap-2">
-                          <Label>Image focus class</Label>
-                          <Input
-                            value={slide.imageClassName}
-                            onChange={(event) =>
-                              updateSlide(slide.key, {
-                                imageClassName: event.target.value,
-                              })
-                            }
-                          />
-                        </div>
+                        <ImageFocusField
+                          id={`slide-focus-${slide.key}`}
+                          className={slide.imageClassName}
+                          onClassName={(imageClassName) =>
+                            updateSlide(slide.key, { imageClassName })
+                          }
+                        />
                       </div>
                       <FeaturedImageField
                         title={slide.headline.replace(/\n/g, " ") || `Slide ${index + 2}`}
@@ -509,7 +501,7 @@ export function HomePageView() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="home-label">Label</Label>
+              <Label htmlFor="home-label">Small heading</Label>
               <Input
                 id="home-label"
                 value={label}
@@ -518,20 +510,14 @@ export function HomePageView() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="home-status">Status</Label>
-              <select
+              <StatusSelect
                 id="home-status"
-                className="h-10 rounded-md border bg-background px-3 text-sm"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as ContentStatus)
-                }
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+                onChange={setStatus}
+              />
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              Other home sections (projects, wards, team, map) are kept when you save slides.
+              Other home sections (projects, wards, team, map) are kept when you save slides. After you save published content, the website updates automatically.
             </p>
             <Button type="submit" disabled={saving}>
               {saving ? "Saving" : "Save changes"}

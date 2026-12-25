@@ -29,6 +29,7 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type StepDraft = { number: string; title: string; text: string }
@@ -46,6 +47,7 @@ export function SuggestProjectPageView() {
   const [title, setTitle] = useState("Suggest a project")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [steps, setSteps] = useState<StepDraft[]>([])
   const [wards, setWards] = useState("")
   const [categories, setCategories] = useState("")
@@ -65,6 +67,7 @@ export function SuggestProjectPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setSteps(
           (Array.isArray(content.steps) ? content.steps : []).map((item) => {
             const step = asRecord(item)
@@ -104,6 +107,7 @@ export function SuggestProjectPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("suggest_project", {
@@ -132,7 +136,10 @@ export function SuggestProjectPageView() {
           inbox: inbox.trim(),
         },
       })
-      showNotification({ type: "success", message: "Suggest a project saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Suggest a project saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {

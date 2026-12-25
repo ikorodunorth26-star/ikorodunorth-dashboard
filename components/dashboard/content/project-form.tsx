@@ -10,6 +10,7 @@ import {
   type GalleryDraft,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,6 +31,7 @@ import {
   type ContentStatus,
   type ProjectInput,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const categories = [
@@ -73,6 +75,7 @@ export function ProjectForm({ id }: { id?: string }) {
   const [location, setLocation] = useState("")
   const [publishedOn, setPublishedOn] = useState(today)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [paragraphs, setParagraphs] = useState("")
   const [image, setImage] = useState<ImageDraft | null>(null)
   const [gallery, setGallery] = useState<GalleryDraft[]>([])
@@ -90,6 +93,7 @@ export function ProjectForm({ id }: { id?: string }) {
         setLocation(project.location)
         setPublishedOn(project.publishedOn)
         setStatus(project.status)
+        setLoadedStatus(project.status)
         setParagraphs(project.paragraphs.join("\n\n"))
         setImage(
           project.featuredImage
@@ -156,6 +160,7 @@ export function ProjectForm({ id }: { id?: string }) {
       showNotification({ type: "error", message: "Featured image is required" })
       return
     }
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const result = id
@@ -163,8 +168,9 @@ export function ProjectForm({ id }: { id?: string }) {
         : await createProject(payload())
       showNotification({
         type: "success",
-        message: id ? "Project saved" : "Project created",
+        message: savedForWebsite(id ? "Project saved" : "Project created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/projects/${result.project.id}/edit`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -190,7 +196,7 @@ export function ProjectForm({ id }: { id?: string }) {
             {id ? "Edit project" : "New project"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Published projects are available on the public projects endpoint.
+            After you save published content, the website updates automatically.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -340,15 +346,7 @@ export function ProjectForm({ id }: { id?: string }) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
-                  id="status"
-                  value={status}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                  onChange={(event) => setStatus(event.target.value as ContentStatus)}
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                <StatusSelect id="status" value={status} onChange={setStatus} />
               </div>
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save project" : "Create project"}

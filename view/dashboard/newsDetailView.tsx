@@ -8,7 +8,7 @@ import { PhotoGallery } from "@/components/dashboard/content/photo-gallery"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ApiError, getNews, saveReturnPath, type NewsRecord } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Request failed"
@@ -63,7 +63,7 @@ export function NewsDetailView({ id }: { id: string }) {
     )
   }
 
-  const publicUrl = `${publicSiteUrl}/news/${article.slug}`
+  const publicUrl = publicPageUrl(`/news/${article.slug}`)
 
   return (
     <div className="flex flex-col gap-8">
@@ -93,7 +93,7 @@ export function NewsDetailView({ id }: { id: string }) {
           </Button>
           <Button variant="outline" asChild>
             <a href={publicUrl} target="_blank" rel="noreferrer">
-              Public URL
+              Public page
             </a>
           </Button>
           <Button asChild>

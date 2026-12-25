@@ -23,6 +23,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type FilterDraft = { label: string; value: string }
@@ -40,6 +41,7 @@ export function DepartmentsChromePageView() {
   const [title, setTitle] = useState("Departments")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [directoryTitle, setDirectoryTitle] = useState("")
   const [searchPlaceholder, setSearchPlaceholder] = useState("")
   const [profileLabel, setProfileLabel] = useState("")
@@ -62,6 +64,7 @@ export function DepartmentsChromePageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setDirectoryTitle(asString(directory.title))
         setSearchPlaceholder(asString(directory.searchPlaceholder))
         setProfileLabel(asString(directory.profileLabel))
@@ -109,6 +112,7 @@ export function DepartmentsChromePageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("departments", {
@@ -141,7 +145,10 @@ export function DepartmentsChromePageView() {
           },
         },
       })
-      showNotification({ type: "success", message: "Departments page saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Departments page saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -158,7 +165,7 @@ export function DepartmentsChromePageView() {
   return (
     <PageDocumentShell
       heading="Departments page"
-      blurb="Directory chrome, filters and reach steps. Individual department profiles are edited separately."
+      blurb="Page introduction, filters and reach steps. Individual department profiles are edited separately."
       publicPath="/government/departments"
       loading={loading}
       saving={saving}
@@ -175,7 +182,7 @@ export function DepartmentsChromePageView() {
     >
       <Card>
         <CardHeader>
-          <CardTitle>Directory chrome</CardTitle>
+          <CardTitle>Directory headings</CardTitle>
           <CardDescription>Search box and empty-state copy.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">

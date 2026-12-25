@@ -20,7 +20,7 @@ import {
   updateProjectStatus,
   type ProjectRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmUnpublish, publicPageUrl, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 import { TABLE_PAGE_SIZE } from "@/lib/table-page"
 
@@ -123,13 +123,17 @@ export function ProjectsView() {
 
   async function moveToDraft(project: ProjectRecord) {
     if (project.status === "DRAFT") return
+    if (!confirmUnpublish()) return
     setBusyId(project.id)
     try {
       const { project: saved } = await updateProjectStatus(project.id, "DRAFT")
       setProjects((current) =>
         current.map((item) => (item.id === project.id ? { ...item, ...saved } : item))
       )
-      showNotification({ type: "success", message: "Moved to draft" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Moved to draft"),
+      })
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
         saveReturnPath()
@@ -146,8 +150,8 @@ export function ProjectsView() {
     return [
       { label: "View", href: `/dashboard/projects/${project.id}` },
       {
-        label: "Public URL",
-        href: `${publicSiteUrl}/projects/${project.slug}`,
+        label: "Public page",
+        href: publicPageUrl(`/projects/${project.slug}`),
         external: true,
       },
       { label: "Edit", href: `/dashboard/projects/${project.id}/edit` },
@@ -174,7 +178,7 @@ export function ProjectsView() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Drafts stay in the dashboard. Published projects are served by the public projects endpoint.
+            Drafts stay in the dashboard. After you publish, the website updates automatically.
           </p>
         </div>
         <Button asChild>
