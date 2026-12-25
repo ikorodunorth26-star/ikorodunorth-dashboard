@@ -12,9 +12,23 @@ import {
 } from "@hugeicons/core-free-icons"
 
 import {
+  HomeSectionsEditor,
+  defaultHomeMapPlaces,
+  type AnnouncementLinkDraft,
+  type DepartmentCardDraft,
+  type HomeSectionsDraft,
+  type MapPlaceDraft,
+  type SectionCopy,
+  type TeamCardDraft,
+  type WardCardDraft,
+} from "@/components/dashboard/content/home-sections-editor"
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
+import { ImageFocusField } from "@/components/dashboard/content/image-focus-field"
+import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -33,7 +47,8 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmPublishSave, isMissingPage, publicPageUrl, savedForWebsite } from "@/lib/cms"
+import { mapCategoryDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type HeroDraft = {
@@ -93,6 +108,124 @@ function newSlide(): SlideDraft {
   }
 }
 
+function readSection(value: unknown): SectionCopy {
+  const record = asRecord(value)
+  return {
+    eyebrow: asString(record.eyebrow),
+    title: asString(record.title),
+    description: asString(record.description),
+    cta: asString(record.cta),
+  }
+}
+
+function readHomeSections(content: Record<string, unknown>): HomeSectionsDraft {
+  const chairman = asRecord(content.chairman)
+  const teamCards = Array.isArray(content.teamCards) ? content.teamCards : []
+  const wardCards = Array.isArray(content.wardCards) ? content.wardCards : []
+  const featured = Array.isArray(content.featuredDepartments)
+    ? content.featuredDepartments
+    : []
+  const announcementLinks = Array.isArray(content.announcementLinks)
+    ? content.announcementLinks
+    : []
+  const storedMapPlaces = Array.isArray(content.mapPlaces) ? content.mapPlaces : []
+  const storedMapCategories = Array.isArray(content.mapCategories)
+    ? content.mapCategories
+    : []
+
+  return {
+    projects: readSection(content.projects),
+    departments: readSection(content.departments),
+    announcements: readSection(content.announcements),
+    chairman: {
+      eyebrow: asString(chairman.eyebrow),
+      title: asString(chairman.title),
+      paragraphs: Array.isArray(chairman.paragraphs)
+        ? chairman.paragraphs.filter((item) => typeof item === "string").join("\n\n")
+        : asString(chairman.paragraphs),
+      cta: asString(chairman.cta),
+      name: asString(chairman.name, "Mayor Ameen Apanisile"),
+      role: asString(chairman.role, "Executive Chairman of Ikorodu North LCDA"),
+    },
+    wards: readSection(content.wards),
+    team: readSection(content.team),
+    map: readSection(content.map),
+    teamCards: teamCards.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `team-${index}-${asString(card.name)}`,
+        name: asString(card.name),
+        role: asString(card.role),
+        href: asString(card.href, "/government/executive-council"),
+        portraitMode: card.portraitMode === "cutout" ? "cutout" : "photo",
+        image: readImage(card),
+      } satisfies TeamCardDraft
+    }),
+    wardCards: wardCards.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `ward-${index}-${asString(card.code)}`,
+        code: asString(card.code),
+        name: asString(card.name),
+        tag: asString(card.tag),
+        landmarks: asString(card.landmarks),
+        href: asString(card.href),
+        image: readImage(card),
+      } satisfies WardCardDraft
+    }),
+    featuredDepartments: featured.map((item, index) => {
+      const card = asRecord(item)
+      return {
+        key: `department-${index}-${asString(card.title)}`,
+        title: asString(card.title),
+        category: asString(card.category),
+        description: asString(card.description),
+        responsibleLead: asString(card.responsibleLead),
+        href: asString(card.href),
+      } satisfies DepartmentCardDraft
+    }),
+    announcementLinks: announcementLinks.map((item, index) => {
+      const link = asRecord(item)
+      return {
+        key: `announcement-${index}`,
+        title: asString(link.title),
+        summary: asString(link.summary),
+        href: asString(link.href),
+      } satisfies AnnouncementLinkDraft
+    }),
+    mapPlaces: storedMapPlaces.length
+      ? storedMapPlaces.map((item, index) => {
+          const place = asRecord(item)
+          const category = asString(place.category, "government")
+          return {
+            key: asString(place.id) || `map-${index}`,
+            id: asString(place.id, `map-${index}`),
+            name: asString(place.name),
+            address: asString(place.address),
+            category:
+              category === "health" ||
+              category === "schools" ||
+              category === "markets" ||
+              category === "commercial"
+                ? category
+                : "government",
+            lat: typeof place.lat === "number" ? place.lat : Number(place.lat) || 0,
+            lng: typeof place.lng === "number" ? place.lng : Number(place.lng) || 0,
+          } satisfies MapPlaceDraft
+        })
+      : defaultHomeMapPlaces(),
+    mapCategories: mapCategoryDefaults.map((category) => {
+      const stored = storedMapCategories
+        .map((item) => asRecord(item))
+        .find((item) => asString(item.id) === category.id)
+      return {
+        id: category.id,
+        label: asString(stored?.label, category.label),
+      }
+    }),
+  }
+}
+
 function serializeImage(image: ImageDraft | null) {
   if (!image) {
     return {
@@ -111,11 +244,13 @@ function serializeImage(image: ImageDraft | null) {
 export function HomePageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Home")
   const [title, setTitle] = useState("Home")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
   const [hero, setHero] = useState<HeroDraft>({
     headline: "Welcome to\nIkorodu North",
@@ -126,9 +261,13 @@ export function HomePageView() {
     imageClassName: "object-cover object-[center_42%]",
   })
   const [slides, setSlides] = useState<SlideDraft[]>([])
+  const [sections, setSections] = useState<HomeSectionsDraft>(() =>
+    readHomeSections({})
+  )
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("home")
       .then((result) => {
         const page = result.page
@@ -142,6 +281,7 @@ export function HomePageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setHero({
           headline: asString(heroContent.headline, "Welcome to\nIkorodu North"),
           description: asString(heroContent.description),
@@ -171,13 +311,25 @@ export function HomePageView() {
           }),
         )
 
-        const {
-          hero: _hero,
-          editorialSlides: _slides,
-          heroBackground: _bg,
-          ...rest
-        } = content
+        const rest = { ...content }
+        delete rest.hero
+        delete rest.editorialSlides
+        delete rest.heroBackground
+        delete rest.projects
+        delete rest.departments
+        delete rest.announcements
+        delete rest.chairman
+        delete rest.wards
+        delete rest.team
+        delete rest.map
+        delete rest.teamCards
+        delete rest.wardCards
+        delete rest.featuredDepartments
+        delete rest.announcementLinks
+        delete rest.mapPlaces
+        delete rest.mapCategories
         setRestContent(rest)
+        setSections(readHomeSections(content))
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -185,7 +337,11 @@ export function HomePageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -214,6 +370,7 @@ export function HomePageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("home", {
@@ -239,9 +396,69 @@ export function HomePageView() {
             imageClassName: slide.imageClassName.trim(),
             ...serializeImage(slide.image),
           })),
+          projects: sections.projects,
+          departments: sections.departments,
+          announcements: sections.announcements,
+          chairman: {
+            eyebrow: sections.chairman.eyebrow.trim(),
+            title: sections.chairman.title.trim(),
+            cta: sections.chairman.cta.trim(),
+            name: sections.chairman.name.trim() || "Mayor Ameen Apanisile",
+            role: sections.chairman.role.trim() || "Executive Chairman of Ikorodu North LCDA",
+            paragraphs: sections.chairman.paragraphs
+              .split(/\n\s*\n/)
+              .map((part) => part.trim())
+              .filter(Boolean),
+          },
+          wards: {
+            eyebrow: sections.wards.eyebrow.trim(),
+            title: sections.wards.title.trim(),
+            description: sections.wards.description.trim(),
+          },
+          team: sections.team,
+          map: sections.map,
+          teamCards: sections.teamCards.map((card) => ({
+            name: card.name.trim(),
+            role: card.role.trim(),
+            href: card.href.trim(),
+            portraitMode: card.portraitMode,
+            ...serializeImage(card.image),
+          })),
+          wardCards: sections.wardCards.map((card) => ({
+            code: card.code.trim(),
+            name: card.name.trim(),
+            tag: card.tag.trim(),
+            landmarks: card.landmarks.trim(),
+            href: card.href.trim(),
+            ...serializeImage(card.image),
+          })),
+          featuredDepartments: sections.featuredDepartments.map((card) => ({
+            title: card.title.trim(),
+            category: card.category.trim(),
+            description: card.description.trim(),
+            responsibleLead: card.responsibleLead.trim(),
+            href: card.href.trim(),
+          })),
+          announcementLinks: sections.announcementLinks.map((link) => ({
+            title: link.title.trim(),
+            summary: link.summary.trim(),
+            href: link.href.trim(),
+          })),
+          mapPlaces: sections.mapPlaces.map((place) => ({
+            id: place.id.trim() || place.key,
+            name: place.name.trim(),
+            address: place.address.trim(),
+            category: place.category,
+            lat: place.lat,
+            lng: place.lng,
+          })),
+          mapCategories: sections.mapCategories.map((category) => ({
+            id: category.id,
+            label: category.label.trim(),
+          })),
         },
       })
-      showNotification({ type: "success", message: "Home page saved" })
+      showNotification({ type: "success", message: savedForWebsite("Home page saved") })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -256,7 +473,16 @@ export function HomePageView() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading home page</p>
+    return <ContentLoading label="Loading home page" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">Home page</h1>
+        <ContentLoadError message={loadError} onRetry={load} />
+      </div>
+    )
   }
 
   return (
@@ -268,13 +494,13 @@ export function HomePageView() {
           </Button>
           <h1 className="text-3xl font-semibold tracking-tight">Home page</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Edit the welcome hero and homepage slider slides. Add, reorder or remove slides, and upload background images.
+            Edit the welcome hero, slider slides, and the other homepage sections.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <a href={`${publicSiteUrl}/`} target="_blank" rel="noreferrer">
-              Public URL
+            <a href={publicPageUrl("/")} target="_blank" rel="noreferrer">
+              Public page
             </a>
           </Button>
           <Button type="submit" disabled={saving}>
@@ -289,7 +515,7 @@ export function HomePageView() {
             <CardHeader>
               <CardTitle>Welcome slide</CardTitle>
               <CardDescription>
-                First homepage slide — headline, supporting copy, CTA and background image.
+                First homepage slide: headline, supporting copy, button and background image.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -321,7 +547,7 @@ export function HomePageView() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="hero-cta">CTA label</Label>
+                    <Label htmlFor="hero-cta">Button label</Label>
                     <Input
                       id="hero-cta"
                       value={hero.cta}
@@ -331,7 +557,7 @@ export function HomePageView() {
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="hero-cta-href">CTA link</Label>
+                    <Label htmlFor="hero-cta-href">Button link</Label>
                     <Input
                       id="hero-cta-href"
                       value={hero.ctaHref}
@@ -344,20 +570,13 @@ export function HomePageView() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="hero-focus">Image focus class</Label>
-                  <Input
-                    id="hero-focus"
-                    value={hero.imageClassName}
-                    onChange={(event) =>
-                      setHero((current) => ({
-                        ...current,
-                        imageClassName: event.target.value,
-                      }))
-                    }
-                    placeholder="object-cover object-[center_42%]"
-                  />
-                </div>
+                <ImageFocusField
+                  id="hero-focus"
+                  className={hero.imageClassName}
+                  onClassName={(imageClassName) =>
+                    setHero((current) => ({ ...current, imageClassName }))
+                  }
+                />
               </div>
               <FeaturedImageField
                 title={hero.headline.replace(/\n/g, " ") || "Welcome slide"}
@@ -460,7 +679,7 @@ export function HomePageView() {
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="flex flex-col gap-2">
-                            <Label>CTA label</Label>
+                            <Label>Button label</Label>
                             <Input
                               value={slide.cta}
                               onChange={(event) =>
@@ -469,7 +688,7 @@ export function HomePageView() {
                             />
                           </div>
                           <div className="flex flex-col gap-2">
-                            <Label>CTA link</Label>
+                            <Label>Button link</Label>
                             <Input
                               value={slide.href}
                               onChange={(event) =>
@@ -478,17 +697,13 @@ export function HomePageView() {
                             />
                           </div>
                         </div>
-                        <div className="flex flex-col gap-2">
-                          <Label>Image focus class</Label>
-                          <Input
-                            value={slide.imageClassName}
-                            onChange={(event) =>
-                              updateSlide(slide.key, {
-                                imageClassName: event.target.value,
-                              })
-                            }
-                          />
-                        </div>
+                        <ImageFocusField
+                          id={`slide-focus-${slide.key}`}
+                          className={slide.imageClassName}
+                          onClassName={(imageClassName) =>
+                            updateSlide(slide.key, { imageClassName })
+                          }
+                        />
                       </div>
                       <FeaturedImageField
                         title={slide.headline.replace(/\n/g, " ") || `Slide ${index + 2}`}
@@ -503,13 +718,15 @@ export function HomePageView() {
           </Card>
         </div>
 
+        <HomeSectionsEditor value={sections} onChange={setSections} />
+
         <Card>
           <CardHeader>
             <CardTitle>Publishing</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="home-label">Label</Label>
+              <Label htmlFor="home-label">Small heading</Label>
               <Input
                 id="home-label"
                 value={label}
@@ -518,20 +735,14 @@ export function HomePageView() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="home-status">Status</Label>
-              <select
+              <StatusSelect
                 id="home-status"
-                className="h-10 rounded-md border bg-background px-3 text-sm"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as ContentStatus)
-                }
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+                onChange={setStatus}
+              />
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              Other home sections (projects, wards, team, map) are kept when you save slides.
+              After you save published content, the website updates automatically.
             </p>
             <Button type="submit" disabled={saving}>
               {saving ? "Saving" : "Save changes"}

@@ -20,7 +20,7 @@ import {
   updateNewsStatus,
   type NewsRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmUnpublish, publicPageUrl, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 import { TABLE_PAGE_SIZE } from "@/lib/table-page"
 
@@ -84,7 +84,7 @@ export function NewsView() {
     setLoading(true)
     listNews()
       .then((result) => {
-        setArticles(result.articles)
+        setArticles(Array.isArray(result.articles) ? result.articles : [])
         setPage(1)
         setError("")
       })
@@ -131,13 +131,17 @@ export function NewsView() {
 
   async function moveToDraft(article: NewsRecord) {
     if (article.status === "DRAFT") return
+    if (!confirmUnpublish()) return
     setBusyId(article.id)
     try {
       const { article: saved } = await updateNewsStatus(article.id, "DRAFT")
       setArticles((current) =>
         current.map((item) => (item.id === article.id ? { ...item, ...saved } : item))
       )
-      showNotification({ type: "success", message: "Moved to draft" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Moved to draft"),
+      })
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
         saveReturnPath()
@@ -154,8 +158,8 @@ export function NewsView() {
     return [
       { label: "View", href: `/dashboard/news/${article.id}` },
       {
-        label: "Public URL",
-        href: `${publicSiteUrl}/news/${article.slug}`,
+        label: "Public page",
+        href: publicPageUrl(`/news/${article.slug}`),
         external: true,
       },
       { label: "Edit", href: `/dashboard/news/${article.id}/edit` },
@@ -182,7 +186,7 @@ export function NewsView() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">News</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Drafts stay in the dashboard. Published stories are served by the public news endpoint.
+            Drafts stay in the dashboard. After you publish, the website updates automatically.
           </p>
         </div>
         <Button asChild>
@@ -199,6 +203,7 @@ export function NewsView() {
         </div>
       ) : null}
 
+      {error ? null : (
       <ContentDataTable
         columns={columns}
         items={articles}
@@ -217,6 +222,7 @@ export function NewsView() {
         actionsForRow={actionsForRow}
         busyId={busyId}
       />
+      )}
     </div>
   )
 }

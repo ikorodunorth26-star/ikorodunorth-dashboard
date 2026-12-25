@@ -1,12 +1,7 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-section"
+import { MediaView } from "@/view/dashboard/mediaView"
 
 const MediaPage = () => {
-  return (
-    <DashboardSection
-      title="Media"
-      summary="Photographs and files for the council website will be managed here."
-    />
-  )
+  return <MediaView />
 }
 
 export default MediaPage

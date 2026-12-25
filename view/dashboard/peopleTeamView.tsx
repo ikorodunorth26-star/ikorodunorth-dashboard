@@ -25,8 +25,15 @@ import {
   type PersonRecord,
   type TeamGroup,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmUnpublish, publicPageUrl, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
+
+const introEditorByTeam: Partial<Record<TeamGroup, string>> = {
+  executive: "/dashboard/pages/executive",
+  council: "/dashboard/pages/legislative",
+  management: "/dashboard/pages/management",
+  nulge: "/dashboard/pages/nulge",
+}
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Request failed"
@@ -54,7 +61,7 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
     setLoading(true)
     listPeople(team)
       .then((result) => {
-        setPeople(result.people)
+        setPeople(Array.isArray(result.people) ? result.people : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -93,13 +100,17 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
 
   async function moveToDraft(person: PersonRecord) {
     if (person.status === "DRAFT") return
+    if (!confirmUnpublish()) return
     setBusyId(person.id)
     try {
       const { person: saved } = await updatePersonStatus(person.id, "DRAFT")
       setPeople((current) =>
         current.map((item) => (item.id === person.id ? { ...item, ...saved } : item))
       )
-      showNotification({ type: "success", message: "Moved to draft" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Moved to draft"),
+      })
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
         saveReturnPath()
@@ -127,9 +138,14 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
           <p className="text-sm leading-6 text-muted-foreground">{meta.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {introEditorByTeam[team] ? (
+            <Button variant="outline" asChild>
+              <Link href={introEditorByTeam[team]!}>Edit page introduction</Link>
+            </Button>
+          ) : null}
           <Button variant="outline" asChild>
             <a
-              href={`${publicSiteUrl}${meta.publicPath}`}
+              href={publicPageUrl(meta.publicPath)}
               target="_blank"
               rel="noreferrer"
             >
@@ -169,7 +185,7 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
         </div>
       ) : null}
 
-      {!loading && ordered.length === 0 ? (
+      {!loading && !error && ordered.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="text-base font-medium">No people in this directory yet</p>
           <p className="max-w-md text-sm text-muted-foreground">
@@ -246,11 +262,11 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
                         <a
-                          href={`${publicSiteUrl}${meta.publicPath}`}
+                          href={publicPageUrl(meta.publicPath)}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Public URL
+                          Public page
                         </a>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

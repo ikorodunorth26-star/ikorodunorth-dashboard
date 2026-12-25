@@ -11,6 +11,15 @@ export type SitePageKey =
   | "navigation"
   | "footer"
   | "site_config"
+  | "revenue"
+  | "legal"
+  | "executive"
+  | "legislative"
+  | "management"
+  | "gallery"
+  | "news"
+  | "projects"
+  | "nulge"
 
 export type SitePageRecord = {
   id: string

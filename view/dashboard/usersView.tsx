@@ -74,7 +74,7 @@ export function UsersView() {
     setLoading(true)
     listStaff()
       .then((result) => {
-        setUsers(result.users)
+        setUsers(Array.isArray(result.users) ? result.users : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -270,7 +270,7 @@ export function UsersView() {
                   <Skeleton key={index} className="h-10 w-full" />
                 ))}
               </div>
-            ) : users.length === 0 ? (
+            ) : error ? null : users.length === 0 ? (
               <p className="text-sm text-muted-foreground">No staff accounts yet.</p>
             ) : (
               <>

@@ -13,7 +13,7 @@ import {
   saveReturnPath,
   type WardRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -30,7 +30,7 @@ export function WardsView() {
     setLoading(true)
     listWards()
       .then((result) => {
-        setWards(result.wards)
+        setWards(Array.isArray(result.wards) ? result.wards : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -74,7 +74,7 @@ export function WardsView() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <a
-              href={`${publicSiteUrl}/about#communities`}
+              href={publicPageUrl("/about#communities")}
               target="_blank"
               rel="noreferrer"
             >
@@ -98,7 +98,7 @@ export function WardsView() {
 
       {loading ? <p className="text-sm text-muted-foreground">Loading wards</p> : null}
 
-      {!loading && wards.length === 0 ? (
+      {!loading && !error && wards.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No wards yet</p>
           <Button className="mt-4" asChild>
@@ -145,11 +145,11 @@ export function WardsView() {
                   </Button>
                   <Button size="sm" variant="outline" asChild>
                     <a
-                      href={`${publicSiteUrl}/communities/${ward.slug}`}
+                      href={publicPageUrl(`/communities/${ward.slug}`)}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Public URL
+                      Public page
                     </a>
                   </Button>
                   <Button

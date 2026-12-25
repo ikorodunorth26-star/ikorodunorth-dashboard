@@ -14,7 +14,7 @@ import {
   saveReturnPath,
   type DepartmentRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { contentStatusLabel, publicPageUrl } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -31,7 +31,7 @@ export function DepartmentsView() {
     setLoading(true)
     listDepartments()
       .then((result) => {
-        setDepartments(result.departments)
+        setDepartments(Array.isArray(result.departments) ? result.departments : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -76,11 +76,11 @@ export function DepartmentsView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <Link href="/dashboard/pages/departments">Page chrome</Link>
+            <Link href="/dashboard/pages/departments">Page introduction</Link>
           </Button>
           <Button variant="outline" asChild>
             <a
-              href={`${publicSiteUrl}/government/departments`}
+              href={publicPageUrl("/government/departments")}
               target="_blank"
               rel="noreferrer"
             >
@@ -106,7 +106,7 @@ export function DepartmentsView() {
         <p className="text-sm text-muted-foreground">Loading departments</p>
       ) : null}
 
-      {!loading && departments.length === 0 ? (
+      {!loading && !error && departments.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No departments yet</p>
           <Button className="mt-4" asChild>
@@ -135,7 +135,7 @@ export function DepartmentsView() {
                       department.status === "PUBLISHED" ? "default" : "secondary"
                     }
                   >
-                    {department.status}
+                    {contentStatusLabel(department.status)}
                   </Badge>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -158,7 +158,10 @@ export function DepartmentsView() {
                   </Button>
                   <Button variant="ghost" size="sm" asChild>
                     <a
-                      href={`${publicSiteUrl}${department.publicHref ?? `/government/departments/${department.slug}`}`}
+                      href={publicPageUrl(
+                        department.publicHref ??
+                          `/government/departments/${department.slug}`
+                      )}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -221,7 +224,7 @@ export function DepartmentsView() {
                           department.status === "PUBLISHED" ? "default" : "secondary"
                         }
                       >
-                        {department.status}
+                        {contentStatusLabel(department.status)}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
@@ -235,7 +238,10 @@ export function DepartmentsView() {
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
                           <a
-                            href={`${publicSiteUrl}${department.publicHref ?? `/government/departments/${department.slug}`}`}
+                            href={publicPageUrl(
+                        department.publicHref ??
+                          `/government/departments/${department.slug}`
+                      )}
                             target="_blank"
                             rel="noreferrer"
                           >

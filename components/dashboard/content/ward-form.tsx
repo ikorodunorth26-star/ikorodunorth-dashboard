@@ -4,10 +4,13 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { RepeatableList } from "@/components/dashboard/content/repeatable-list"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -28,7 +31,21 @@ import {
   type ContentStatus,
   type WardProject,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
+
+type WardProjectDraft = WardProject & { key: string }
+
+function newProject(): WardProjectDraft {
+  return {
+    key: crypto.randomUUID(),
+    status: "",
+    category: "",
+    title: "",
+    description: "",
+    meta: "",
+  }
+}
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Request failed"
@@ -37,6 +54,8 @@ function failure(error: unknown): string {
 export function WardForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [name, setName] = useState("")
   const [slug, setSlug] = useState("")
@@ -46,7 +65,8 @@ export function WardForm({ id }: { id?: string }) {
   const [overviewNote, setOverviewNote] = useState("")
   const [facilities, setFacilities] = useState("")
   const [projectsEyebrow, setProjectsEyebrow] = useState("Project records")
-  const [projectsJson, setProjectsJson] = useState("[]")
+  const [projects, setProjects] = useState<WardProjectDraft[]>([])
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [newsLabel, setNewsLabel] = useState("")
   const [newsTitle, setNewsTitle] = useState("")
   const [concern, setConcern] = useState(true)
@@ -71,7 +91,16 @@ export function WardForm({ id }: { id?: string }) {
         setOverviewNote(ward.overviewNote ?? "")
         setFacilities(ward.facilities.join("\n"))
         setProjectsEyebrow(ward.projectsEyebrow ?? "Project records")
-        setProjectsJson(JSON.stringify(ward.projects, null, 2))
+        setProjects(
+          ward.projects.map((project) => ({
+            key: crypto.randomUUID(),
+            status: project.status,
+            category: project.category,
+            title: project.title,
+            description: project.description,
+            meta: project.meta,
+          }))
+        )
         setNewsLabel(ward.newsStory?.label ?? "")
         setNewsTitle(ward.newsStory?.title ?? "")
         setConcern(ward.concern)
@@ -79,6 +108,7 @@ export function WardForm({ id }: { id?: string }) {
         setLandmarksBlurb(ward.landmarksBlurb ?? "")
         setSortOrder(ward.sortOrder)
         setStatus(ward.status)
+        setLoadedStatus(ward.status)
         setImage(
           ward.image
             ? { mediaId: ward.image.id, url: ward.image.url, alt: ward.image.alt }
@@ -91,7 +121,7 @@ export function WardForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -99,17 +129,11 @@ export function WardForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    let projects: WardProject[]
-    try {
-      projects = JSON.parse(projectsJson) as WardProject[]
-    } catch {
-      showNotification({ type: "error", message: "Projects JSON is invalid" })
-      return
-    }
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const payload = {
@@ -127,7 +151,22 @@ export function WardForm({ id }: { id?: string }) {
           .map((line) => line.trim())
           .filter(Boolean),
         projectsEyebrow: projectsEyebrow.trim() || null,
-        projects,
+        projects: projects
+          .map((project) => ({
+            status: project.status.trim(),
+            category: project.category.trim(),
+            title: project.title.trim(),
+            description: project.description.trim(),
+            meta: project.meta.trim(),
+          }))
+          .filter(
+            (project) =>
+              project.status ||
+              project.category ||
+              project.title ||
+              project.description ||
+              project.meta
+          ),
         newsStory:
           newsLabel.trim() && newsTitle.trim()
             ? { label: newsLabel.trim(), title: newsTitle.trim() }
@@ -143,8 +182,9 @@ export function WardForm({ id }: { id?: string }) {
       const result = id ? await updateWard(id, payload) : await createWard(payload)
       showNotification({
         type: "success",
-        message: id ? "Ward saved" : "Ward created",
+        message: savedForWebsite(id ? "Ward saved" : "Ward created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/pages/wards/${result.ward.id}`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -158,7 +198,23 @@ export function WardForm({ id }: { id?: string }) {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading ward</p>
+  if (loading) return <ContentLoading label="Loading ward" />
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit ward</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <form className="flex flex-col gap-6" onSubmit={(event) => void save(event)}>
@@ -244,8 +300,8 @@ export function WardForm({ id }: { id?: string }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Facilities & projects</CardTitle>
-              <CardDescription>Facilities one per line. Projects as JSON.</CardDescription>
+              <CardTitle>Facilities</CardTitle>
+              <CardDescription>One facility per line.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <Textarea
@@ -253,19 +309,77 @@ export function WardForm({ id }: { id?: string }) {
                 rows={5}
                 onChange={(e) => setFacilities(e.target.value)}
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Projects heading</CardTitle>
+            </CardHeader>
+            <CardContent>
               <Input
                 value={projectsEyebrow}
                 onChange={(e) => setProjectsEyebrow(e.target.value)}
-                placeholder="Projects eyebrow"
-              />
-              <Textarea
-                value={projectsJson}
-                rows={10}
-                className="font-mono text-xs"
-                onChange={(e) => setProjectsJson(e.target.value)}
+                placeholder="Small heading above the ward projects"
               />
             </CardContent>
           </Card>
+
+          <RepeatableList
+            title="Ward projects"
+            description="Add each local project with its status, category, title, description and extra note."
+            items={projects}
+            onChange={setProjects}
+            createItem={newProject}
+            addLabel="Add project"
+            emptyLabel="No ward projects yet."
+            getKey={(item) => item.key}
+            renderItem={(item, _index, update) => (
+              <div className="flex flex-col gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <Label>Status</Label>
+                    <Input
+                      value={item.status}
+                      onChange={(e) => update({ status: e.target.value })}
+                      placeholder="Completed"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>Category</Label>
+                    <Input
+                      value={item.category}
+                      onChange={(e) => update({ category: e.target.value })}
+                      placeholder="Roads"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Title</Label>
+                  <Input
+                    value={item.title}
+                    onChange={(e) => update({ title: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Description</Label>
+                  <Textarea
+                    rows={3}
+                    value={item.description}
+                    onChange={(e) => update({ description: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Extra note</Label>
+                  <Input
+                    value={item.meta}
+                    onChange={(e) => update({ meta: e.target.value })}
+                    placeholder="Year, location or other short note"
+                  />
+                </div>
+              </div>
+            )}
+          />
 
           <Card>
             <CardHeader>
@@ -314,14 +428,7 @@ export function WardForm({ id }: { id?: string }) {
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
               />
-              <select
-                value={status}
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                onChange={(e) => setStatus(e.target.value as ContentStatus)}
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+              <StatusSelect value={status} onChange={setStatus} />
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save ward" : "Create ward"}
               </Button>

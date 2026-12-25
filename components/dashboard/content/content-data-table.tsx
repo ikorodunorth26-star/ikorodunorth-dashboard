@@ -171,7 +171,8 @@ export function ContentDataTable<T extends { id: string }>({
   withSubtitleSkeleton?: boolean
 }) {
   const columnCount = columns.length + 2
-  const rows = pageSlice(items, page)
+  const list = Array.isArray(items) ? items : []
+  const rows = pageSlice(list, page)
   const [primaryColumn, ...detailColumns] = columns
 
   return (
@@ -190,7 +191,7 @@ export function ContentDataTable<T extends { id: string }>({
         </div>
       ) : null}
 
-      {!loading && items.length === 0 ? (
+      {!loading && list.length === 0 ? (
         <div className="p-4 md:hidden">
           <div className="flex flex-col items-start gap-3 py-6 text-center sm:items-center">
             <div>
@@ -202,7 +203,7 @@ export function ContentDataTable<T extends { id: string }>({
         </div>
       ) : null}
 
-      {!loading && items.length > 0 ? (
+      {!loading && list.length > 0 ? (
         <div className="flex flex-col gap-3 p-3 md:hidden">
           {rows.map((item, index) => (
             <article
@@ -265,7 +266,7 @@ export function ContentDataTable<T extends { id: string }>({
                 withSubtitle={withSubtitleSkeleton}
               />
             ) : null}
-            {!loading && items.length === 0 ? (
+            {!loading && list.length === 0 ? (
               <ContentTableEmpty
                 columns={columnCount}
                 title={emptyTitle}
@@ -298,7 +299,7 @@ export function ContentDataTable<T extends { id: string }>({
         </Table>
       </div>
       {!loading ? (
-        <TablePagination page={page} total={items.length} onPageChange={onPageChange} />
+        <TablePagination page={page} total={list.length} onPageChange={onPageChange} />
       ) : null}
     </div>
   )

@@ -23,6 +23,8 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { departmentDetailDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type FilterDraft = { label: string; value: string }
@@ -35,11 +37,13 @@ function failure(error: unknown): string {
 export function DepartmentsChromePageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Service Network")
   const [title, setTitle] = useState("Departments")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [directoryTitle, setDirectoryTitle] = useState("")
   const [searchPlaceholder, setSearchPlaceholder] = useState("")
   const [profileLabel, setProfileLabel] = useState("")
@@ -48,20 +52,31 @@ export function DepartmentsChromePageView() {
   const [reachTitle, setReachTitle] = useState("")
   const [reachNotice, setReachNotice] = useState("")
   const [steps, setSteps] = useState<StepDraft[]>([])
+  const [ictLabel, setIctLabel] = useState("Department Directory")
+  const [ictTitle, setIctTitle] = useState("Information &\nCommunication Technology")
+  const [ictDescription, setIctDescription] = useState(
+    "Digital strategy, infrastructure, systems support and technology services for council operations."
+  )
+  const [ictLabelHref, setIctLabelHref] = useState("/government/departments")
+  const [detailCopy, setDetailCopy] = useState(departmentDetailDefaults)
   const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("departments")
       .then((result) => {
         const page = result.page
         const content = asRecord(page.content)
         const directory = asRecord(content.directory)
         const reach = asRecord(content.reach)
+        const ictPage = asRecord(content.ictPage)
+        const storedDetail = asRecord(content.detailCopy)
         setLabel(page.label)
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setDirectoryTitle(asString(directory.title))
         setSearchPlaceholder(asString(directory.searchPlaceholder))
         setProfileLabel(asString(directory.profileLabel))
@@ -89,7 +104,60 @@ export function DepartmentsChromePageView() {
             }
           }),
         )
-        const { directory: _d, reach: _r, ...rest } = content
+        setIctLabel(asString(ictPage.label, "Department Directory"))
+        setIctTitle(
+          asString(ictPage.title, "Information &\nCommunication Technology")
+        )
+        setIctDescription(
+          asString(
+            ictPage.description,
+            "Digital strategy, infrastructure, systems support and technology services for council operations."
+          )
+        )
+        setIctLabelHref(asString(ictPage.labelHref, "/government/departments"))
+        setDetailCopy({
+          heading: asString(storedDetail.heading, departmentDetailDefaults.heading),
+          responsibilitiesHeading: asString(
+            storedDetail.responsibilitiesHeading,
+            departmentDetailDefaults.responsibilitiesHeading,
+          ),
+          deskLabel: asString(storedDetail.deskLabel, departmentDetailDefaults.deskLabel),
+          headLabel: asString(storedDetail.headLabel, departmentDetailDefaults.headLabel),
+          hodProfileHeading: asString(
+            storedDetail.hodProfileHeading,
+            departmentDetailDefaults.hodProfileHeading,
+          ),
+          hodMeetHeading: asString(
+            storedDetail.hodMeetHeading,
+            departmentDetailDefaults.hodMeetHeading,
+          ),
+          hodPhoneLabel: asString(
+            storedDetail.hodPhoneLabel,
+            departmentDetailDefaults.hodPhoneLabel,
+          ),
+          hodViewProfile: asString(
+            storedDetail.hodViewProfile,
+            departmentDetailDefaults.hodViewProfile,
+          ),
+          phoneLabel: asString(storedDetail.phoneLabel, departmentDetailDefaults.phoneLabel),
+          emailLabel: asString(storedDetail.emailLabel, departmentDetailDefaults.emailLabel),
+          newsEyebrow: asString(storedDetail.newsEyebrow, departmentDetailDefaults.newsEyebrow),
+          newsHeading: asString(storedDetail.newsHeading, departmentDetailDefaults.newsHeading),
+          newsEmpty: asString(storedDetail.newsEmpty, departmentDetailDefaults.newsEmpty),
+          newsCta: asString(storedDetail.newsCta, departmentDetailDefaults.newsCta),
+          viewAllNews: asString(storedDetail.viewAllNews, departmentDetailDefaults.viewAllNews),
+          projectsEyebrow: asString(
+            storedDetail.projectsEyebrow,
+            departmentDetailDefaults.projectsEyebrow,
+          ),
+          relatedTitle: asString(storedDetail.relatedTitle, departmentDetailDefaults.relatedTitle),
+          profileLabel: asString(storedDetail.profileLabel, departmentDetailDefaults.profileLabel),
+        })
+        const rest = { ...content }
+        delete rest.directory
+        delete rest.reach
+        delete rest.ictPage
+        delete rest.detailCopy
         setRestContent(rest)
       })
       .catch((caught: unknown) => {
@@ -98,7 +166,11 @@ export function DepartmentsChromePageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -109,6 +181,7 @@ export function DepartmentsChromePageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("departments", {
@@ -118,6 +191,15 @@ export function DepartmentsChromePageView() {
         status,
         content: {
           ...restContent,
+          ictPage: {
+            label: ictLabel.trim(),
+            title: ictTitle.trim(),
+            description: ictDescription.trim(),
+            labelHref: ictLabelHref.trim() || "/government/departments",
+          },
+          detailCopy: Object.fromEntries(
+            Object.entries(detailCopy).map(([key, value]) => [key, value.trim()]),
+          ),
           directory: {
             title: directoryTitle.trim(),
             searchPlaceholder: searchPlaceholder.trim(),
@@ -141,7 +223,10 @@ export function DepartmentsChromePageView() {
           },
         },
       })
-      showNotification({ type: "success", message: "Departments page saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Departments page saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -158,9 +243,11 @@ export function DepartmentsChromePageView() {
   return (
     <PageDocumentShell
       heading="Departments page"
-      blurb="Directory chrome, filters and reach steps. Individual department profiles are edited separately."
+      blurb="Page introduction, filters and reach steps. Individual department profiles are edited separately."
       publicPath="/government/departments"
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}
@@ -175,7 +262,7 @@ export function DepartmentsChromePageView() {
     >
       <Card>
         <CardHeader>
-          <CardTitle>Directory chrome</CardTitle>
+          <CardTitle>Directory headings</CardTitle>
           <CardDescription>Search box and empty-state copy.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -230,7 +317,7 @@ export function DepartmentsChromePageView() {
               <Input
                 value={item.value}
                 onChange={(event) => update({ value: event.target.value })}
-                placeholder="all | departments | units | health"
+                placeholder="For example: all"
               />
             </div>
           </div>
@@ -255,6 +342,93 @@ export function DepartmentsChromePageView() {
               rows={3}
               value={reachNotice}
               onChange={(event) => setReachNotice(event.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Department page labels</CardTitle>
+          <CardDescription>
+            Shared headings and buttons on each department profile page.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          {(
+            [
+              ["heading", "Overview heading"],
+              ["responsibilitiesHeading", "Responsibilities heading"],
+              ["deskLabel", "Desk label"],
+              ["headLabel", "Head label"],
+              ["hodProfileHeading", "Head profile small heading"],
+              ["hodMeetHeading", "Head profile heading"],
+              ["hodPhoneLabel", "Head phone label"],
+              ["hodViewProfile", "Head profile button"],
+              ["phoneLabel", "Phone label"],
+              ["emailLabel", "Email label"],
+              ["newsEyebrow", "News small heading"],
+              ["newsHeading", "News heading"],
+              ["newsEmpty", "News empty message"],
+              ["newsCta", "News card button"],
+              ["viewAllNews", "All news button"],
+              ["projectsEyebrow", "Projects small heading"],
+              ["relatedTitle", "Other departments heading"],
+              ["profileLabel", "Profile button"],
+            ] as const
+          ).map(([key, fieldLabel]) => (
+            <div key={key} className="flex flex-col gap-2">
+              <Label>{fieldLabel}</Label>
+              <Input
+                value={detailCopy[key]}
+                onChange={(event) =>
+                  setDetailCopy((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ICT unit page</CardTitle>
+          <CardDescription>
+            Introduction shown on the Information and Communication Technology unit page.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label>Small heading</Label>
+            <Input
+              value={ictLabel}
+              onChange={(event) => setIctLabel(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Page title</Label>
+            <Textarea
+              rows={2}
+              value={ictTitle}
+              onChange={(event) => setIctTitle(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Short introduction</Label>
+            <Textarea
+              rows={3}
+              value={ictDescription}
+              onChange={(event) => setIctDescription(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Small heading link</Label>
+            <Input
+              value={ictLabelHref}
+              onChange={(event) => setIctLabelHref(event.target.value)}
             />
           </div>
         </CardContent>

@@ -14,7 +14,7 @@ import {
   type PersonRecord,
   type TeamGroup,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 
 const teams: TeamGroup[] = ["executive", "council", "management", "nulge"]
 
@@ -32,7 +32,7 @@ export function PeopleHubView() {
     setLoading(true)
     listPeople()
       .then((result) => {
-        setPeople(result.people)
+        setPeople(Array.isArray(result.people) ? result.people : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -72,7 +72,8 @@ export function PeopleHubView() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {error ? null : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {teams.map((team) => {
           const meta = teamMeta[team]
           const members = people.filter((person) => person.team === team)
@@ -106,8 +107,12 @@ export function PeopleHubView() {
               <div className="flex flex-1 flex-col gap-4 p-5">
                 <p className="text-sm leading-6 text-muted-foreground">{meta.description}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant="secondary">{members.length} people</Badge>
-                  <Badge variant="outline">{published.length} published</Badge>
+                  <Badge variant="secondary">
+                    {loading ? "Loading people" : `${members.length} people`}
+                  </Badge>
+                  <Badge variant="outline">
+                    {loading ? "Checking publish status" : `${published.length} published`}
+                  </Badge>
                 </div>
                 <div className="mt-auto flex flex-wrap gap-2">
                   <Button asChild>
@@ -115,7 +120,7 @@ export function PeopleHubView() {
                   </Button>
                   <Button variant="outline" asChild>
                     <a
-                      href={`${publicSiteUrl}${meta.publicPath}`}
+                      href={publicPageUrl(meta.publicPath)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -127,7 +132,8 @@ export function PeopleHubView() {
             </article>
           )
         })}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

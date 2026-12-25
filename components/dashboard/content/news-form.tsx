@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   GalleryField,
@@ -11,6 +12,7 @@ import {
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
 import { RichTextEditor } from "@/components/dashboard/content/rich-text-editor"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -32,6 +34,7 @@ import {
   type NewsGroup,
   type NewsInput,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const groups: { value: NewsGroup; label: string }[] = [
@@ -74,6 +77,8 @@ function failure(error: unknown): string {
 export function NewsForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(id))
   const [title, setTitle] = useState("")
@@ -85,6 +90,7 @@ export function NewsForm({ id }: { id?: string }) {
   const [readTime, setReadTime] = useState("")
   const [caption, setCaption] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [isFeatured, setIsFeatured] = useState(false)
   const [image, setImage] = useState<ImageDraft | null>(null)
   const [gallery, setGallery] = useState<GalleryDraft[]>([])
@@ -105,6 +111,7 @@ export function NewsForm({ id }: { id?: string }) {
         setReadTime(article.readTime)
         setCaption(article.caption)
         setStatus(article.status)
+        setLoadedStatus(article.status)
         setIsFeatured(article.isFeatured)
         setImage(
           article.featuredImage
@@ -133,7 +140,7 @@ export function NewsForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -141,7 +148,7 @@ export function NewsForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   function payload(): NewsInput {
     return {
@@ -172,6 +179,7 @@ export function NewsForm({ id }: { id?: string }) {
       showNotification({ type: "error", message: "Featured image is required" })
       return
     }
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const result = id
@@ -179,8 +187,9 @@ export function NewsForm({ id }: { id?: string }) {
         : await createNews(payload())
       showNotification({
         type: "success",
-        message: id ? "Story saved" : "Story created",
+        message: savedForWebsite(id ? "Story saved" : "Story created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/news/${result.article.id}/edit`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -195,7 +204,23 @@ export function NewsForm({ id }: { id?: string }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading story</p>
+    return <ContentLoading label="Loading story" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit story</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (
@@ -206,7 +231,7 @@ export function NewsForm({ id }: { id?: string }) {
             {id ? "Edit story" : "New story"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Published stories are available on the public news endpoint.
+            After you save published content, the website updates automatically.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -376,15 +401,7 @@ export function NewsForm({ id }: { id?: string }) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
-                  id="status"
-                  value={status}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                  onChange={(event) => setStatus(event.target.value as ContentStatus)}
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                <StatusSelect id="status" value={status} onChange={setStatus} />
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <input

@@ -29,6 +29,9 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { contactCopyDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -40,18 +43,23 @@ function failure(error: unknown): string {
 export function ContactPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Contact")
   const [title, setTitle] = useState("Get in touch")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [phones, setPhones] = useState<PhoneDraft[]>([])
   const [generalEmail, setGeneralEmail] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
   const [enquiryTopics, setEnquiryTopics] = useState("")
+  const [copy, setCopy] = useState(contactCopyDefaults)
+  const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("contact")
       .then((result) => {
         const page = result.page
@@ -61,6 +69,7 @@ export function ContactPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setPhones(
           (Array.isArray(content.phones) ? content.phones : []).map((item) => {
             const phone = asRecord(item)
@@ -73,6 +82,13 @@ export function ContactPageView() {
         setGeneralEmail(asString(emails.general))
         setAdminEmail(asString(emails.administrative))
         setEnquiryTopics(listToLines(asStringArray(content.enquiryTopics)))
+        setCopy(readCopyDefaults(content.copy, contactCopyDefaults))
+        const rest = { ...content }
+        delete rest.phones
+        delete rest.emails
+        delete rest.enquiryTopics
+        delete rest.copy
+        setRestContent(rest)
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -80,7 +96,11 @@ export function ContactPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -91,6 +111,7 @@ export function ContactPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       await updatePage("contact", {
@@ -99,6 +120,7 @@ export function ContactPageView() {
         description: description.trim(),
         status,
         content: {
+          ...restContent,
           phones: phones
             .map((phone) => ({
               label: phone.label.trim(),
@@ -110,9 +132,13 @@ export function ContactPageView() {
             administrative: adminEmail.trim(),
           },
           enquiryTopics: linesToList(enquiryTopics),
+          copy: trimCopy(copy),
         },
       })
-      showNotification({ type: "success", message: "Contact page saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Contact page saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -132,6 +158,8 @@ export function ContactPageView() {
       blurb="Phones, emails and enquiry topics for Get in touch."
       publicPath="/contact"
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}
@@ -212,6 +240,43 @@ export function ContactPageView() {
           />
         </CardContent>
       </Card>
+      <CopyFieldsCard
+        title="Contact page wording"
+        description="Headings, visit notes and form labels on Get in touch."
+        fields={[
+          { key: "deskHeading", label: "Desk heading", multiline: true },
+          { key: "deskDescription", label: "Desk description", multiline: true },
+          { key: "callLabel", label: "Call card label" },
+          { key: "generalLabel", label: "General email label" },
+          { key: "adminLabel", label: "Administrative email label" },
+          { key: "hoursLabel", label: "Office hours label" },
+          { key: "visitHeading", label: "Visit heading" },
+          { key: "visitName", label: "Visit name" },
+          { key: "visitNote", label: "Visit note", multiline: true },
+          { key: "visitClosed", label: "Closed days note" },
+          { key: "visitCallPrefix", label: "Visit phone prefix" },
+          { key: "formEyebrow", label: "Form small heading" },
+          { key: "formHeading", label: "Form heading" },
+          { key: "formIntro", label: "Form introduction", multiline: true },
+          { key: "nameLabel", label: "Name field label" },
+          { key: "namePlaceholder", label: "Name placeholder" },
+          { key: "emailLabel", label: "Email field label" },
+          { key: "emailPlaceholder", label: "Email placeholder" },
+          { key: "phoneLabel", label: "Phone field label" },
+          { key: "wardLabel", label: "Ward field label" },
+          { key: "optionalPlaceholder", label: "Optional placeholder" },
+          { key: "topicLabel", label: "Topic field label" },
+          { key: "topicPlaceholder", label: "Topic placeholder" },
+          { key: "messageLabel", label: "Message field label" },
+          { key: "messagePlaceholder", label: "Message placeholder", multiline: true },
+          { key: "privacyNote", label: "Privacy note", multiline: true },
+          { key: "consentText", label: "Consent text", multiline: true },
+          { key: "privacyLink", label: "Privacy link label" },
+          { key: "submitLabel", label: "Send button" },
+        ]}
+        values={copy}
+        onChange={(key, value) => setCopy((current) => ({ ...current, [key]: value }))}
+      />
     </PageDocumentShell>
   )
 }

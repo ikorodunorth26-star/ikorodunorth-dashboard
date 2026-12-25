@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { LandmarksIntroEditor } from "@/components/dashboard/content/landmarks-intro-editor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,7 +15,7 @@ import {
   saveReturnPath,
   type LandmarkRecord,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { publicPageUrl } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 function failure(error: unknown): string {
@@ -31,7 +32,7 @@ export function LandmarksView() {
     setLoading(true)
     listLandmarks()
       .then((result) => {
-        setLandmarks(result.landmarks)
+        setLandmarks(Array.isArray(result.landmarks) ? result.landmarks : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -74,7 +75,7 @@ export function LandmarksView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <a href={`${publicSiteUrl}/landmarks`} target="_blank" rel="noreferrer">
+            <a href={publicPageUrl("/landmarks")} target="_blank" rel="noreferrer">
               Public page
             </a>
           </Button>
@@ -83,6 +84,8 @@ export function LandmarksView() {
           </Button>
         </div>
       </div>
+
+      <LandmarksIntroEditor />
 
       {error ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
@@ -97,7 +100,7 @@ export function LandmarksView() {
         <p className="text-sm text-muted-foreground">Loading landmarks</p>
       ) : null}
 
-      {!loading && landmarks.length === 0 ? (
+      {!loading && !error && landmarks.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No landmarks yet</p>
           <Button className="mt-4" asChild>

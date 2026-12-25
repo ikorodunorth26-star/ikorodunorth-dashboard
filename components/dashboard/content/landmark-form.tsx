@@ -4,10 +4,12 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -28,6 +30,7 @@ import {
   type ContentStatus,
   type LandmarkGroup,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const groups = Object.keys(landmarkGroupLabels) as LandmarkGroup[]
@@ -39,14 +42,18 @@ function failure(error: unknown): string {
 export function LandmarkForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [title, setTitle] = useState("")
   const [place, setPlace] = useState("")
   const [group, setGroup] = useState<LandmarkGroup>("community")
   const [summary, setSummary] = useState("")
   const [caption, setCaption] = useState("")
+  const [imageAlt, setImageAlt] = useState("")
   const [sortOrder, setSortOrder] = useState(0)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [image, setImage] = useState<ImageDraft | null>(null)
 
   useEffect(() => {
@@ -61,8 +68,10 @@ export function LandmarkForm({ id }: { id?: string }) {
         setGroup(landmark.group)
         setSummary(landmark.summary)
         setCaption(landmark.caption ?? "")
+        setImageAlt(landmark.image?.alt ?? "")
         setSortOrder(landmark.sortOrder)
         setStatus(landmark.status)
+        setLoadedStatus(landmark.status)
         setImage(
           landmark.image
             ? {
@@ -79,7 +88,7 @@ export function LandmarkForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -87,10 +96,11 @@ export function LandmarkForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const payload = {
@@ -102,15 +112,16 @@ export function LandmarkForm({ id }: { id?: string }) {
         sortOrder,
         status,
         imageId: image?.mediaId ?? null,
-        imageAlt: title.trim() || undefined,
+        imageAlt: imageAlt.trim() || image?.alt || title.trim() || undefined,
       }
       const result = id
         ? await updateLandmark(id, payload)
         : await createLandmark(payload)
       showNotification({
         type: "success",
-        message: id ? "Landmark saved" : "Landmark created",
+        message: savedForWebsite(id ? "Landmark saved" : "Landmark created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/pages/landmarks/${result.landmark.id}`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -124,7 +135,23 @@ export function LandmarkForm({ id }: { id?: string }) {
     }
   }
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading landmark</p>
+  if (loading) return <ContentLoading label="Loading landmark" />
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit landmark</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <form className="flex flex-col gap-6" onSubmit={(event) => void save(event)}>
@@ -183,6 +210,15 @@ export function LandmarkForm({ id }: { id?: string }) {
               <Label htmlFor="caption">Caption</Label>
               <Input id="caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
             </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="imageAlt">Photo description</Label>
+              <Input
+                id="imageAlt"
+                value={imageAlt}
+                onChange={(e) => setImageAlt(e.target.value)}
+                placeholder="Describe the photograph for screen readers"
+              />
+            </div>
           </CardContent>
         </Card>
         <div className="flex flex-col gap-6">
@@ -191,7 +227,14 @@ export function LandmarkForm({ id }: { id?: string }) {
               <CardTitle>Image</CardTitle>
             </CardHeader>
             <CardContent>
-              <FeaturedImageField image={image} title={title} onImage={setImage} />
+              <FeaturedImageField
+                image={image}
+                title={imageAlt || title}
+                onImage={(next) => {
+                  setImage(next)
+                  if (next?.alt && !imageAlt.trim()) setImageAlt(next.alt)
+                }}
+              />
             </CardContent>
           </Card>
           <Card>
@@ -205,14 +248,7 @@ export function LandmarkForm({ id }: { id?: string }) {
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
               />
-              <select
-                value={status}
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                onChange={(e) => setStatus(e.target.value as ContentStatus)}
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+              <StatusSelect value={status} onChange={setStatus} />
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save landmark" : "Create landmark"}
               </Button>

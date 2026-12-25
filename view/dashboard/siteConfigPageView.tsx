@@ -22,6 +22,9 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
+import { profileCopyDefaults, relatedWorkDefaults, seoCopyDefaults, wardCopyDefaults } from "@/lib/listing-defaults"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -34,11 +37,13 @@ function failure(error: unknown): string {
 export function SiteConfigPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Site settings")
   const [title, setTitle] = useState("Shared site settings")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [phones, setPhones] = useState<PhoneDraft[]>([])
   const [generalEmail, setGeneralEmail] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
@@ -46,9 +51,15 @@ export function SiteConfigPageView() {
   const [officeHours, setOfficeHours] = useState("")
   const [facebookUrl, setFacebookUrl] = useState("")
   const [socialLinks, setSocialLinks] = useState<SocialDraft[]>([])
+  const [profileCopy, setProfileCopy] = useState(profileCopyDefaults)
+  const [relatedWork, setRelatedWork] = useState(relatedWorkDefaults)
+  const [wardCopy, setWardCopy] = useState(wardCopyDefaults)
+  const [seo, setSeo] = useState(seoCopyDefaults)
+  const [restContent, setRestContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("site_config")
       .then((result) => {
         const page = result.page
@@ -58,6 +69,7 @@ export function SiteConfigPageView() {
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setPhones(
           (Array.isArray(content.phones) ? content.phones : []).map((item) => {
             const phone = asRecord(item)
@@ -69,6 +81,92 @@ export function SiteConfigPageView() {
         setAddress(asString(content.address))
         setOfficeHours(asString(content.officeHours))
         setFacebookUrl(asString(content.facebookUrl))
+        const storedProfile = asRecord(content.profileCopy)
+        setProfileCopy({
+          label: asString(storedProfile.label, profileCopyDefaults.label),
+          biographyHeading: asString(
+            storedProfile.biographyHeading,
+            profileCopyDefaults.biographyHeading,
+          ),
+          highlightsHeading: asString(
+            storedProfile.highlightsHeading,
+            profileCopyDefaults.highlightsHeading,
+          ),
+          contactHeading: asString(
+            storedProfile.contactHeading,
+            profileCopyDefaults.contactHeading,
+          ),
+          emailLabel: asString(storedProfile.emailLabel, profileCopyDefaults.emailLabel),
+          phoneLabel: asString(storedProfile.phoneLabel, profileCopyDefaults.phoneLabel),
+          contactEmpty: asString(storedProfile.contactEmpty, profileCopyDefaults.contactEmpty),
+          backLabel: asString(storedProfile.backLabel, profileCopyDefaults.backLabel),
+          viewProfile: asString(storedProfile.viewProfile, profileCopyDefaults.viewProfile),
+          departmentLabel: asString(
+            storedProfile.departmentLabel,
+            profileCopyDefaults.departmentLabel,
+          ),
+        })
+        const storedRelated = asRecord(content.relatedWork)
+        setRelatedWork({
+          wardProjectsTitle: asString(
+            storedRelated.wardProjectsTitle,
+            relatedWorkDefaults.wardProjectsTitle,
+          ),
+          wardNewsTitle: asString(storedRelated.wardNewsTitle, relatedWorkDefaults.wardNewsTitle),
+          wardDesksTitle: asString(
+            storedRelated.wardDesksTitle,
+            relatedWorkDefaults.wardDesksTitle,
+          ),
+          wardEmpty: asString(storedRelated.wardEmpty, relatedWorkDefaults.wardEmpty),
+          wardEyebrow: asString(storedRelated.wardEyebrow, relatedWorkDefaults.wardEyebrow),
+          departmentProjectsTitle: asString(
+            storedRelated.departmentProjectsTitle,
+            relatedWorkDefaults.departmentProjectsTitle,
+          ),
+          departmentNewsTitle: asString(
+            storedRelated.departmentNewsTitle,
+            relatedWorkDefaults.departmentNewsTitle,
+          ),
+          departmentEmpty: asString(
+            storedRelated.departmentEmpty,
+            relatedWorkDefaults.departmentEmpty,
+          ),
+          communitiesLabel: asString(
+            storedRelated.communitiesLabel,
+            relatedWorkDefaults.communitiesLabel,
+          ),
+          departmentsLabel: asString(
+            storedRelated.departmentsLabel,
+            relatedWorkDefaults.departmentsLabel,
+          ),
+          viewProject: asString(storedRelated.viewProject, relatedWorkDefaults.viewProject),
+          readStory: asString(storedRelated.readStory, relatedWorkDefaults.readStory),
+          viewDepartment: asString(
+            storedRelated.viewDepartment,
+            relatedWorkDefaults.viewDepartment,
+          ),
+          viewWard: asString(storedRelated.viewWard, relatedWorkDefaults.viewWard),
+          viewAllProjects: asString(
+            storedRelated.viewAllProjects,
+            relatedWorkDefaults.viewAllProjects,
+          ),
+          viewAllNews: asString(storedRelated.viewAllNews, relatedWorkDefaults.viewAllNews),
+          galleryLabel: asString(storedRelated.galleryLabel, relatedWorkDefaults.galleryLabel),
+        })
+        const rest = { ...content }
+        delete rest.phones
+        delete rest.emails
+        delete rest.address
+        delete rest.officeHours
+        delete rest.facebookUrl
+        delete rest.socialLinks
+        setWardCopy(readCopyDefaults(content.wardCopy, wardCopyDefaults))
+        setSeo(readCopyDefaults(content.seo, seoCopyDefaults))
+        delete rest.profileCopy
+        delete rest.relatedWork
+        delete rest.wardCopy
+        delete rest.seo
+        setRestContent(rest)
         setSocialLinks(
           (Array.isArray(content.socialLinks) ? content.socialLinks : []).map(
             (item) => {
@@ -89,7 +187,11 @@ export function SiteConfigPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -100,6 +202,7 @@ export function SiteConfigPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const cleanedSocial = socialLinks
@@ -116,6 +219,7 @@ export function SiteConfigPageView() {
         description: description.trim(),
         status,
         content: {
+          ...restContent,
           phones: phones
             .map((phone) => ({
               label: phone.label.trim(),
@@ -133,9 +237,20 @@ export function SiteConfigPageView() {
             cleanedSocial.find((link) => link.id === "facebook")?.href ||
             "",
           socialLinks: cleanedSocial,
+          profileCopy: Object.fromEntries(
+            Object.entries(profileCopy).map(([key, value]) => [key, value.trim()]),
+          ),
+          relatedWork: Object.fromEntries(
+            Object.entries(relatedWork).map(([key, value]) => [key, value.trim()]),
+          ),
+          wardCopy: trimCopy(wardCopy),
+          seo: trimCopy(seo),
         },
       })
-      showNotification({ type: "success", message: "Site settings saved" })
+      showNotification({
+        type: "success",
+        message: savedForWebsite("Site settings saved"),
+      })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -154,6 +269,8 @@ export function SiteConfigPageView() {
       heading="Site settings"
       blurb="Shared phones, emails, address and social links used across contact, header and footer."
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}
@@ -164,7 +281,7 @@ export function SiteConfigPageView() {
       onTitleChange={setTitle}
       description={description}
       onDescriptionChange={setDescription}
-      sidebarNote="These values feed multiple public surfaces once the website reads the API."
+      sidebarNote="These details appear on contact, header and footer. After you save published content, the website updates automatically."
     >
       <RepeatableList
         title="Shared phones"
@@ -227,6 +344,115 @@ export function SiteConfigPageView() {
           </div>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile page labels</CardTitle>
+          <CardDescription>Shared headings on public officer profiles.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          {(
+            [
+              ["label", "Small heading"],
+              ["biographyHeading", "Biography heading"],
+              ["highlightsHeading", "Highlights heading"],
+              ["contactHeading", "Contact heading"],
+              ["emailLabel", "Email label"],
+              ["phoneLabel", "Phone label"],
+              ["contactEmpty", "Empty contact message"],
+              ["viewProfile", "View profile button"],
+              ["departmentLabel", "Department label"],
+            ] as const
+          ).map(([key, fieldLabel]) => (
+            <div key={key} className="flex flex-col gap-2">
+              <Label>{fieldLabel}</Label>
+              <Input
+                value={profileCopy[key]}
+                onChange={(event) =>
+                  setProfileCopy((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Related work labels</CardTitle>
+          <CardDescription>
+            Shared headings on ward, department, news and project pages.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          {(
+            [
+              ["communitiesLabel", "Communities label"],
+              ["departmentsLabel", "Council desks label"],
+              ["wardEyebrow", "Ward related small heading"],
+              ["wardNewsTitle", "Ward news heading"],
+              ["wardDesksTitle", "Ward desks heading"],
+              ["wardEmpty", "Ward empty message"],
+              ["departmentEmpty", "Department empty message"],
+              ["readStory", "Read story button"],
+              ["viewAllNews", "All news button"],
+              ["viewProject", "View project button"],
+            ] as const
+          ).map(([key, fieldLabel]) => (
+            <div key={key} className="flex flex-col gap-2">
+              <Label>{fieldLabel}</Label>
+              <Input
+                value={relatedWork[key]}
+                onChange={(event) =>
+                  setRelatedWork((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <CopyFieldsCard
+        title="Ward page labels"
+        description="Shared headings and buttons on each community page."
+        fields={[
+          { key: "back", label: "Back button" },
+          { key: "pill", label: "Small heading" },
+          { key: "overviewEyebrow", label: "Overview small heading" },
+          { key: "facilitiesTitle", label: "Facilities heading" },
+          { key: "projectsTitle", label: "Projects heading" },
+          { key: "projectsDescription", label: "Projects description", multiline: true },
+          { key: "projectsCta", label: "All projects button" },
+          { key: "projectCta", label: "Project details button" },
+          { key: "newsEyebrow", label: "News small heading" },
+          { key: "newsEmptyTitle", label: "News empty heading" },
+          { key: "newsEmptyDescription", label: "News empty text", multiline: true },
+          { key: "newsCta", label: "News button" },
+          { key: "storyCta", label: "Story button" },
+          { key: "concernDescription", label: "Concern text", multiline: true },
+          { key: "concernCta", label: "Contact button" },
+        ]}
+        values={wardCopy}
+        onChange={(key, value) => setWardCopy((current) => ({ ...current, [key]: value }))}
+      />
+
+      <CopyFieldsCard
+        title="Search and share text"
+        description="Site name and default description used in browser tabs and link previews."
+        fields={[
+          { key: "siteName", label: "Site name" },
+          { key: "siteLegalName", label: "Legal name" },
+          { key: "siteDescription", label: "Default description", multiline: true },
+        ]}
+        values={seo}
+        onChange={(key, value) => setSeo((current) => ({ ...current, [key]: value }))}
+      />
 
       <RepeatableList
         title="Social links"

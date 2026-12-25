@@ -8,7 +8,15 @@ import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import {
+  CultureNotesEditor,
+  readCultureNotes,
+  writeCultureNotes,
+  type CultureNoteDraft,
+} from "@/components/dashboard/content/culture-notes-editor"
 import { RepeatableList } from "@/components/dashboard/content/repeatable-list"
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -27,8 +35,17 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { publicSiteUrl } from "@/lib/brand"
+import { confirmPublishSave, publicPageUrl, savedForWebsite } from "@/lib/cms"
+import { CopyFieldsCard, readCopyDefaults, trimCopy } from "@/components/dashboard/content/copy-fields-card"
+import { aboutLandmarksDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
+
+type ImpactStatDraft = {
+  key: string
+  value: string
+  suffix: string
+  label: string
+}
 
 type AboutContent = {
   introduction?: {
@@ -72,6 +89,7 @@ type AboutContent = {
     title: string
     paragraphs: string[]
   }>
+  landmarksPreview?: Record<string, string>
 }
 
 function failure(error: unknown): string {
@@ -88,11 +106,16 @@ function lines(value: string): string[] {
 export function AboutPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Our Story")
   const [title, setTitle] = useState("About Ikorodu\nNorth LCDA")
   const [description, setDescription] = useState("")
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
+  const [preservedContent, setPreservedContent] = useState<Record<string, unknown>>(
+    {}
+  )
   const [introHeading, setIntroHeading] = useState("")
   const [introParagraphs, setIntroParagraphs] = useState("")
   const [introCaption, setIntroCaption] = useState("")
@@ -100,7 +123,7 @@ export function AboutPageView() {
   const [impactEyebrow, setImpactEyebrow] = useState("")
   const [impactTitle, setImpactTitle] = useState("")
   const [impactDescription, setImpactDescription] = useState("")
-  const [impactStats, setImpactStats] = useState("")
+  const [impactStats, setImpactStats] = useState<ImpactStatDraft[]>([])
   const [historyHeading, setHistoryHeading] = useState("")
   const [historyIntroduction, setHistoryIntroduction] = useState("")
   const [chapters, setChapters] = useState<
@@ -115,17 +138,26 @@ export function AboutPageView() {
   const [relatedLinks, setRelatedLinks] = useState<
     Array<{ title: string; description: string; href: string }>
   >([])
+  const [cultureNotes, setCultureNotes] = useState<CultureNoteDraft[]>([])
+  const [landmarksPreview, setLandmarksPreview] = useState(aboutLandmarksDefaults)
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("about")
       .then((result) => {
         const page = result.page
         const content = (page.content ?? {}) as AboutContent
+        setPreservedContent(
+          page.content && typeof page.content === "object" && !Array.isArray(page.content)
+            ? { ...(page.content as Record<string, unknown>) }
+            : {}
+        )
         setLabel(page.label)
         setTitle(page.title)
         setDescription(page.description)
         setStatus(page.status)
+        setLoadedStatus(page.status)
         setIntroHeading(content.introduction?.heading ?? "")
         setIntroParagraphs((content.introduction?.paragraphs ?? []).join("\n\n"))
         setIntroCaption(content.introduction?.caption ?? "")
@@ -148,11 +180,12 @@ export function AboutPageView() {
         setImpactTitle(content.impact?.title ?? "")
         setImpactDescription(content.impact?.description ?? "")
         setImpactStats(
-          (content.impact?.stats ?? [])
-            .map((stat) =>
-              [stat.value, stat.suffix ?? "", stat.label].filter(Boolean).join("|")
-            )
-            .join("\n")
+          (content.impact?.stats ?? []).map((stat) => ({
+            key: crypto.randomUUID(),
+            value: String(stat.value ?? ""),
+            suffix: stat.suffix ?? "",
+            label: stat.label ?? "",
+          }))
         )
         setHistoryHeading(content.history?.heading ?? "")
         setHistoryIntroduction(content.history?.introduction ?? "")
@@ -171,9 +204,12 @@ export function AboutPageView() {
         setRelatedEyebrow(content.related?.eyebrow ?? "")
         setRelatedTitle(content.related?.title ?? "")
         setRelatedLinks(content.related?.links ?? [])
+        setCultureNotes(readCultureNotes(content.cultureNotes))
+        setLandmarksPreview(readCopyDefaults(content.landmarksPreview, aboutLandmarksDefaults))
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 404) {
+          setLoadError("")
           setLoading(false)
           return
         }
@@ -182,7 +218,7 @@ export function AboutPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -193,22 +229,15 @@ export function AboutPageView() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
 
     const stats = impactStats
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const [value, suffixOrLabel, maybeLabel] = line.split("|").map((part) => part.trim())
-        if (maybeLabel) {
-          return {
-            value: Number(value),
-            suffix: suffixOrLabel || undefined,
-            label: maybeLabel,
-          }
-        }
-        return { value: Number(value), label: suffixOrLabel || "" }
-      })
+      .map((stat) => ({
+        value: Number(stat.value),
+        suffix: stat.suffix.trim() || undefined,
+        label: stat.label.trim(),
+      }))
+      .filter((stat) => Number.isFinite(stat.value) && stat.label)
 
     setSaving(true)
     try {
@@ -219,6 +248,7 @@ export function AboutPageView() {
         status,
         coverImageId: introImage?.mediaId ?? null,
         content: {
+          ...preservedContent,
           introduction: {
             heading: introHeading.trim(),
             paragraphs: lines(introParagraphs.replace(/\n\n/g, "\n")).length
@@ -272,9 +302,11 @@ export function AboutPageView() {
               }))
               .filter((link) => link.title || link.href),
           },
+          cultureNotes: writeCultureNotes(cultureNotes),
+          landmarksPreview: trimCopy(landmarksPreview),
         },
       })
-      showNotification({ type: "success", message: "About page saved" })
+      showNotification({ type: "success", message: savedForWebsite("About page saved") })
       load()
     } catch (caught) {
       if (caught instanceof ApiError && caught.statusCode === 401) {
@@ -289,7 +321,16 @@ export function AboutPageView() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading About page</p>
+    return <ContentLoading label="Loading About page" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">About page</h1>
+        <ContentLoadError message={loadError} onRetry={load} />
+      </div>
+    )
   }
 
   return (
@@ -301,13 +342,13 @@ export function AboutPageView() {
           </Button>
           <h1 className="text-3xl font-semibold tracking-tight">About page</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Edit the public story at {publicSiteUrl}/about
+            Edit the public story at {publicPageUrl("/about")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
-            <a href={`${publicSiteUrl}/about`} target="_blank" rel="noreferrer">
-              Public URL
+            <a href={publicPageUrl("/about")} target="_blank" rel="noreferrer">
+              Public page
             </a>
           </Button>
           <Button type="submit" disabled={saving}>
@@ -324,11 +365,11 @@ export function AboutPageView() {
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="label">Label</Label>
+                <Label htmlFor="label">Small heading</Label>
                 <Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="title">Title</Label>
+                <Label htmlFor="title">Page title</Label>
                 <Textarea
                   id="title"
                   value={title}
@@ -337,7 +378,7 @@ export function AboutPageView() {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="description">Description</Label>
+                <Label htmlFor="description">Short introduction</Label>
                 <Textarea
                   id="description"
                   value={description}
@@ -385,33 +426,78 @@ export function AboutPageView() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Impact stats</CardTitle>
-              <CardDescription>One stat per line: value|suffix|label or value|label</CardDescription>
+              <CardTitle>Impact figures</CardTitle>
+              <CardDescription>
+                Add each figure with a number, an optional suffix such as +, and a short label.
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <Input
-                value={impactEyebrow}
-                onChange={(e) => setImpactEyebrow(e.target.value)}
-                placeholder="Eyebrow"
-              />
-              <Input
-                value={impactTitle}
-                onChange={(e) => setImpactTitle(e.target.value)}
-                placeholder="Title"
-              />
-              <Textarea
-                value={impactDescription}
-                onChange={(e) => setImpactDescription(e.target.value)}
-                placeholder="Description"
-              />
-              <Textarea
-                value={impactStats}
-                rows={5}
-                onChange={(e) => setImpactStats(e.target.value)}
-                placeholder={"5||Wards\n300|+|Community development areas"}
-              />
+              <div className="flex flex-col gap-2">
+                <Label>Small heading</Label>
+                <Input
+                  value={impactEyebrow}
+                  onChange={(e) => setImpactEyebrow(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Section title</Label>
+                <Input
+                  value={impactTitle}
+                  onChange={(e) => setImpactTitle(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Short introduction</Label>
+                <Textarea
+                  value={impactDescription}
+                  onChange={(e) => setImpactDescription(e.target.value)}
+                />
+              </div>
             </CardContent>
           </Card>
+
+          <RepeatableList
+            title="Impact stats"
+            description="Value, optional suffix, and label for each figure."
+            items={impactStats}
+            onChange={setImpactStats}
+            createItem={() => ({
+              key: crypto.randomUUID(),
+              value: "",
+              suffix: "",
+              label: "",
+            })}
+            addLabel="Add figure"
+            emptyLabel="No impact figures yet."
+            getKey={(item) => item.key}
+            renderItem={(item, _index, update) => (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="flex flex-col gap-2">
+                  <Label>Value</Label>
+                  <Input
+                    inputMode="numeric"
+                    value={item.value}
+                    onChange={(e) => update({ value: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Suffix</Label>
+                  <Input
+                    value={item.suffix}
+                    onChange={(e) => update({ suffix: e.target.value })}
+                    placeholder="+"
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Label</Label>
+                  <Input
+                    value={item.label}
+                    onChange={(e) => update({ label: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+          />
 
           <Card>
             <CardHeader>
@@ -505,7 +591,7 @@ export function AboutPageView() {
                 <Input
                   value={communityCta}
                   onChange={(e) => setCommunityCta(e.target.value)}
-                  placeholder="CTA label"
+                  placeholder="Button label"
                 />
                 <Input
                   value={communityHref}
@@ -534,6 +620,28 @@ export function AboutPageView() {
             </CardContent>
           </Card>
 
+          <CopyFieldsCard
+            title="Landmarks preview"
+            description="The places preview shown on the About page."
+            fields={[
+              { key: "eyebrow", label: "Small heading" },
+              { key: "title", label: "Heading" },
+              { key: "description", label: "Description", multiline: true },
+              { key: "cta", label: "See all places button" },
+              { key: "empty", label: "Empty message" },
+            ]}
+            values={landmarksPreview}
+            onChange={(key, value) =>
+              setLandmarksPreview((current) => ({ ...current, [key]: value }))
+            }
+          />
+
+          <CultureNotesEditor
+            notes={cultureNotes}
+            onChange={setCultureNotes}
+            description="Culture notes stored with the About page. The public landmarks page uses the notes on the Landmarks editor."
+          />
+
           <RepeatableList
             title="Related links"
             items={relatedLinks}
@@ -558,7 +666,7 @@ export function AboutPageView() {
                   />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label>Href</Label>
+                  <Label>Link</Label>
                   <Input
                     value={item.href}
                     onChange={(e) => update({ href: e.target.value })}
@@ -588,14 +696,7 @@ export function AboutPageView() {
               <CardTitle>Publish</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <select
-                value={status}
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                onChange={(e) => setStatus(e.target.value as ContentStatus)}
-              >
-                <option value="DRAFT">Draft</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+              <StatusSelect value={status} onChange={setStatus} />
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : "Save About page"}
               </Button>

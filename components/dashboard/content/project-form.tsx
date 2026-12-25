@@ -4,12 +4,14 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   GalleryField,
   type GalleryDraft,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,6 +32,7 @@ import {
   type ContentStatus,
   type ProjectInput,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 const categories = [
@@ -64,6 +67,8 @@ function failure(error: unknown): string {
 export function ProjectForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(id))
   const [title, setTitle] = useState("")
@@ -73,6 +78,7 @@ export function ProjectForm({ id }: { id?: string }) {
   const [location, setLocation] = useState("")
   const [publishedOn, setPublishedOn] = useState(today)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [paragraphs, setParagraphs] = useState("")
   const [image, setImage] = useState<ImageDraft | null>(null)
   const [gallery, setGallery] = useState<GalleryDraft[]>([])
@@ -90,6 +96,7 @@ export function ProjectForm({ id }: { id?: string }) {
         setLocation(project.location)
         setPublishedOn(project.publishedOn)
         setStatus(project.status)
+        setLoadedStatus(project.status)
         setParagraphs(project.paragraphs.join("\n\n"))
         setImage(
           project.featuredImage
@@ -117,7 +124,7 @@ export function ProjectForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -125,7 +132,7 @@ export function ProjectForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   function payload(): ProjectInput {
     return {
@@ -156,6 +163,7 @@ export function ProjectForm({ id }: { id?: string }) {
       showNotification({ type: "error", message: "Featured image is required" })
       return
     }
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const result = id
@@ -163,8 +171,9 @@ export function ProjectForm({ id }: { id?: string }) {
         : await createProject(payload())
       showNotification({
         type: "success",
-        message: id ? "Project saved" : "Project created",
+        message: savedForWebsite(id ? "Project saved" : "Project created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/projects/${result.project.id}/edit`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -179,7 +188,23 @@ export function ProjectForm({ id }: { id?: string }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading project</p>
+    return <ContentLoading label="Loading project" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit project</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (
@@ -190,7 +215,7 @@ export function ProjectForm({ id }: { id?: string }) {
             {id ? "Edit project" : "New project"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Published projects are available on the public projects endpoint.
+            After you save published content, the website updates automatically.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -340,15 +365,7 @@ export function ProjectForm({ id }: { id?: string }) {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
-                  id="status"
-                  value={status}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                  onChange={(event) => setStatus(event.target.value as ContentStatus)}
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                <StatusSelect id="status" value={status} onChange={setStatus} />
               </div>
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save project" : "Create project"}

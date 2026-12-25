@@ -4,10 +4,12 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
+import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,6 +32,8 @@ import {
   type PersonInput,
   type TeamGroup,
 } from "@/lib"
+import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { profileHighlightDefaults } from "@/lib/listing-defaults"
 import { showNotification } from "@/lib/showNotification"
 
 const teams: TeamGroup[] = ["executive", "council", "management", "nulge"]
@@ -57,6 +61,8 @@ export function PersonForm({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(id))
   const [team, setTeam] = useState<TeamGroup>(defaultTeam)
@@ -64,12 +70,15 @@ export function PersonForm({
   const [slug, setSlug] = useState("")
   const [title, setTitle] = useState("")
   const [bio, setBio] = useState("")
+  const [highlights, setHighlights] = useState("")
+  const [highlightsSupported, setHighlightsSupported] = useState(false)
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
   const [ward, setWard] = useState("")
   const [sortOrder, setSortOrder] = useState(0)
   const [isLead, setIsLead] = useState(false)
   const [status, setStatus] = useState<ContentStatus>("DRAFT")
+  const [loadedStatus, setLoadedStatus] = useState<ContentStatus | null>(null)
   const [portrait, setPortrait] = useState<ImageDraft | null>(null)
 
   useEffect(() => {
@@ -84,12 +93,21 @@ export function PersonForm({
         setSlug(person.slug)
         setTitle(person.title)
         setBio(person.bio)
+        const storedHighlights = person.highlights
+        setHighlightsSupported(Array.isArray(storedHighlights))
+        setHighlights(
+          (Array.isArray(storedHighlights)
+            ? storedHighlights
+            : profileHighlightDefaults[person.slug] ?? []
+          ).join("\n"),
+        )
         setEmail(person.email ?? "")
         setPhone(person.phone ?? "")
         setWard(person.ward ?? "")
         setSortOrder(person.sortOrder)
         setIsLead(person.isLead)
         setStatus(person.status)
+        setLoadedStatus(person.status)
         setPortrait(
           person.portrait
             ? {
@@ -107,7 +125,7 @@ export function PersonForm({
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -115,7 +133,7 @@ export function PersonForm({
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   function payload(): PersonInput {
     return {
@@ -124,6 +142,14 @@ export function PersonForm({
       name: name.trim(),
       title: title.trim(),
       bio: bio.trim() || undefined,
+      ...(highlightsSupported
+        ? {
+            highlights: highlights
+              .split(/\n+/)
+              .map((item) => item.trim())
+              .filter(Boolean),
+          }
+        : {}),
       email: email.trim() || null,
       phone: phone.trim() || null,
       ward: ward.trim() || null,
@@ -137,6 +163,7 @@ export function PersonForm({
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (!confirmPublishSave(loadedStatus, status)) return
     setSaving(true)
     try {
       const result = id
@@ -144,8 +171,9 @@ export function PersonForm({
         : await createPerson(payload())
       showNotification({
         type: "success",
-        message: id ? "Person saved" : "Person created",
+        message: savedForWebsite(id ? "Person saved" : "Person created"),
       })
+      setLoadedStatus(status)
       if (!id) router.replace(`/dashboard/people/${result.person.id}/edit`)
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -160,7 +188,23 @@ export function PersonForm({
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading profile</p>
+    return <ContentLoading label="Loading profile" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit person</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (
@@ -270,6 +314,22 @@ export function PersonForm({
                     only — no empty profile page is shown.
                   </p>
                 </div>
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <Label htmlFor="highlights">At a glance</Label>
+                  <Textarea
+                    id="highlights"
+                    value={highlights}
+                    rows={4}
+                    onChange={(event) => setHighlights(event.target.value)}
+                    placeholder="One highlight per line"
+                    disabled={!highlightsSupported}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {highlightsSupported
+                      ? "Short points shown on the public profile. Leave blank if this person has none."
+                      : "These public profile points are shown here. They can be saved after the profile update is live on the server."}
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -344,17 +404,7 @@ export function PersonForm({
               </label>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="status">Status</Label>
-                <select
-                  id="status"
-                  value={status}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-                  onChange={(event) =>
-                    setStatus(event.target.value as ContentStatus)
-                  }
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
+                <StatusSelect id="status" value={status} onChange={setStatus} />
               </div>
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving" : id ? "Save person" : "Create person"}
