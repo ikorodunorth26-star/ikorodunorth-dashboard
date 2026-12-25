@@ -84,7 +84,7 @@ export function NewsView() {
     setLoading(true)
     listNews()
       .then((result) => {
-        setArticles(result.articles)
+        setArticles(Array.isArray(result.articles) ? result.articles : [])
         setPage(1)
         setError("")
       })
@@ -203,6 +203,7 @@ export function NewsView() {
         </div>
       ) : null}
 
+      {error ? null : (
       <ContentDataTable
         columns={columns}
         items={articles}
@@ -221,6 +222,7 @@ export function NewsView() {
         actionsForRow={actionsForRow}
         busyId={busyId}
       />
+      )}
     </div>
   )
 }

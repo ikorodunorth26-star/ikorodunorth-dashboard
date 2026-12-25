@@ -23,7 +23,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type LinkDraft = { key: string; label: string; href: string }
@@ -53,6 +53,7 @@ function readChildren(children: unknown): LinkDraft[] {
 export function NavigationPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Header")
   const [title, setTitle] = useState("Primary navigation")
@@ -64,6 +65,7 @@ export function NavigationPageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("navigation")
       .then((result) => {
         const page = result.page
@@ -95,7 +97,11 @@ export function NavigationPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -158,6 +164,8 @@ export function NavigationPageView() {
       heading="Header / navigation"
       blurb="Primary nav links and dropdown menus shown in the site header."
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}

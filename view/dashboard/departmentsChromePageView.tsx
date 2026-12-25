@@ -23,7 +23,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type FilterDraft = { label: string; value: string }
@@ -36,6 +36,7 @@ function failure(error: unknown): string {
 export function DepartmentsChromePageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Service Network")
   const [title, setTitle] = useState("Departments")
@@ -54,6 +55,7 @@ export function DepartmentsChromePageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("departments")
       .then((result) => {
         const page = result.page
@@ -101,7 +103,11 @@ export function DepartmentsChromePageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -168,6 +174,8 @@ export function DepartmentsChromePageView() {
       blurb="Page introduction, filters and reach steps. Individual department profiles are edited separately."
       publicPath="/government/departments"
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}

@@ -164,12 +164,12 @@ const DashboardView = () => {
     ])
       .then(([news, projects, people, wards, landmarks, departments]) => {
         setData({
-          news: news.articles ?? [],
-          projects: projects.projects ?? [],
-          people: people.people ?? [],
-          wards: wards.wards ?? [],
-          landmarks: landmarks.landmarks ?? [],
-          departments: departments.departments ?? [],
+          news: Array.isArray(news.articles) ? news.articles : [],
+          projects: Array.isArray(projects.projects) ? projects.projects : [],
+          people: Array.isArray(people.people) ? people.people : [],
+          wards: Array.isArray(wards.wards) ? wards.wards : [],
+          landmarks: Array.isArray(landmarks.landmarks) ? landmarks.landmarks : [],
+          departments: Array.isArray(departments.departments) ? departments.departments : [],
         })
         setError("")
       })

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   type ImageDraft,
@@ -55,6 +56,8 @@ function lines(value: string): string[] {
 export function DepartmentForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [title, setTitle] = useState("")
   const [slug, setSlug] = useState("")
@@ -121,7 +124,7 @@ export function DepartmentForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -129,7 +132,7 @@ export function DepartmentForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -193,7 +196,23 @@ export function DepartmentForm({ id }: { id?: string }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading department</p>
+    return <ContentLoading label="Loading department" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">Edit department</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   GalleryField,
@@ -76,6 +77,8 @@ function failure(error: unknown): string {
 export function NewsForm({ id }: { id?: string }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(id))
   const [title, setTitle] = useState("")
@@ -137,7 +140,7 @@ export function NewsForm({ id }: { id?: string }) {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -145,7 +148,7 @@ export function NewsForm({ id }: { id?: string }) {
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   function payload(): NewsInput {
     return {
@@ -201,7 +204,23 @@ export function NewsForm({ id }: { id?: string }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading story</p>
+    return <ContentLoading label="Loading story" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit story</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (

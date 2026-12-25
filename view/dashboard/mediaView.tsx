@@ -18,6 +18,8 @@ export function MediaView() {
   const [error, setError] = useState("")
 
   const load = useCallback(() => {
+    setLoading(true)
+    setError("")
     listMedia()
       .then((result) => {
         setFiles(result.files ?? [])

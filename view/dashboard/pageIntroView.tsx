@@ -48,6 +48,8 @@ export function PageIntroView({
   const [content, setContent] = useState<Record<string, unknown>>({})
 
   const load = useCallback(() => {
+    setLoading(true)
+    setLoadError("")
     getPage(pageKey)
       .then((result) => {
         const page = result.page
@@ -109,9 +111,7 @@ export function PageIntroView({
         router.replace("/auth/signin")
         return
       }
-      const message = failure(caught)
-      setLoadError(message)
-      showNotification({ type: "error", message })
+      showNotification({ type: "error", message: failure(caught) })
     } finally {
       setSaving(false)
     }
@@ -119,16 +119,13 @@ export function PageIntroView({
 
   return (
     <div className="flex flex-col gap-4">
-      {loadError ? (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
-          {loadError}
-        </div>
-      ) : null}
       <PageDocumentShell
         heading={heading}
         blurb={blurb}
         publicPath={publicPath}
         loading={loading}
+        loadError={loadError}
+        onRetry={load}
         saving={saving}
         status={status}
         onStatusChange={setStatus}

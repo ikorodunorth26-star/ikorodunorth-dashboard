@@ -29,7 +29,7 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type LinkDraft = { label: string; href: string }
@@ -42,6 +42,7 @@ function failure(error: unknown): string {
 export function FooterPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Footer")
   const [title, setTitle] = useState("Site footer")
@@ -66,6 +67,7 @@ export function FooterPageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("footer")
       .then((result) => {
         const page = result.page
@@ -132,7 +134,11 @@ export function FooterPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -216,6 +222,8 @@ export function FooterPageView() {
       heading="Footer"
       blurb="Headline, button, explore links, contact block and legal links."
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}

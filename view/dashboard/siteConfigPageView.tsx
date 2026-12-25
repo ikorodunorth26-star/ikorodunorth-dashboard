@@ -22,7 +22,7 @@ import {
   type ContentStatus,
 } from "@/lib"
 import { asRecord, asString } from "@/lib/page-content"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -35,6 +35,7 @@ function failure(error: unknown): string {
 export function SiteConfigPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Site settings")
   const [title, setTitle] = useState("Shared site settings")
@@ -51,6 +52,7 @@ export function SiteConfigPageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("site_config")
       .then((result) => {
         const page = result.page
@@ -92,7 +94,11 @@ export function SiteConfigPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -161,6 +167,8 @@ export function SiteConfigPageView() {
       heading="Site settings"
       blurb="Shared phones, emails, address and social links used across contact, header and footer."
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}

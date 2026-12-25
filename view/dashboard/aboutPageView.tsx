@@ -9,6 +9,7 @@ import {
   type ImageDraft,
 } from "@/components/dashboard/content/media-fields"
 import { RepeatableList } from "@/components/dashboard/content/repeatable-list"
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -96,6 +97,7 @@ function lines(value: string): string[] {
 export function AboutPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Our Story")
   const [title, setTitle] = useState("About Ikorodu\nNorth LCDA")
@@ -130,6 +132,7 @@ export function AboutPageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("about")
       .then((result) => {
         const page = result.page
@@ -193,6 +196,7 @@ export function AboutPageView() {
       })
       .catch((caught: unknown) => {
         if (caught instanceof ApiError && caught.statusCode === 404) {
+          setLoadError("")
           setLoading(false)
           return
         }
@@ -201,7 +205,7 @@ export function AboutPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -302,7 +306,16 @@ export function AboutPageView() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading About page</p>
+    return <ContentLoading label="Loading About page" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">About page</h1>
+        <ContentLoadError message={loadError} onRetry={load} />
+      </div>
+    )
   }
 
   return (

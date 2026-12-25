@@ -60,7 +60,7 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
     setLoading(true)
     listPeople(team)
       .then((result) => {
-        setPeople(result.people)
+        setPeople(Array.isArray(result.people) ? result.people : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -184,7 +184,7 @@ export function PeopleTeamView({ team }: { team: TeamGroup }) {
         </div>
       ) : null}
 
-      {!loading && ordered.length === 0 ? (
+      {!loading && !error && ordered.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="text-base font-medium">No people in this directory yet</p>
           <p className="max-w-md text-sm text-muted-foreground">

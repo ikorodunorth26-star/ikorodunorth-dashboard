@@ -11,6 +11,7 @@ import {
   Delete02Icon,
 } from "@hugeicons/core-free-icons"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { ImageFocusField } from "@/components/dashboard/content/image-focus-field"
 import {
   FeaturedImageField,
@@ -35,7 +36,7 @@ import {
   updatePage,
   type ContentStatus,
 } from "@/lib"
-import { confirmPublishSave, publicPageUrl, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, publicPageUrl, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type HeroDraft = {
@@ -113,6 +114,7 @@ function serializeImage(image: ImageDraft | null) {
 export function HomePageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Home")
   const [title, setTitle] = useState("Home")
@@ -132,6 +134,7 @@ export function HomePageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("home")
       .then((result) => {
         const page = result.page
@@ -187,7 +190,11 @@ export function HomePageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -259,7 +266,16 @@ export function HomePageView() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading home page</p>
+    return <ContentLoading label="Loading home page" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">Home page</h1>
+        <ContentLoadError message={loadError} onRetry={load} />
+      </div>
+    )
   }
 
   return (

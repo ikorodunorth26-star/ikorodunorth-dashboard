@@ -9,9 +9,10 @@ export function pageSlice<T>(
   page: number,
   pageSize = TABLE_PAGE_SIZE
 ): T[] {
-  const safePage = Math.min(Math.max(page, 1), pageCount(items.length, pageSize))
+  const list = Array.isArray(items) ? items : []
+  const safePage = Math.min(Math.max(page, 1), pageCount(list.length, pageSize))
   const start = (safePage - 1) * pageSize
-  return items.slice(start, start + pageSize)
+  return list.slice(start, start + pageSize)
 }
 
 export function serialNumber(

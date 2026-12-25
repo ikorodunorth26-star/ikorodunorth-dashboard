@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -42,6 +43,8 @@ export function LandmarksIntroEditor() {
   const [error, setError] = useState("")
 
   const load = useCallback(() => {
+    setLoading(true)
+    setError("")
     getPage("landmarks")
       .then((result) => {
         const page = result.page
@@ -117,10 +120,11 @@ export function LandmarksIntroEditor() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading introduction</p>
+          <ContentLoading label="Loading introduction" />
+        ) : error ? (
+          <ContentLoadError message={error} onRetry={load} />
         ) : (
           <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <div className="flex flex-col gap-2">
               <Label htmlFor="landmarks-label">Small heading</Label>
               <Input

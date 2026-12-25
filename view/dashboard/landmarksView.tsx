@@ -32,7 +32,7 @@ export function LandmarksView() {
     setLoading(true)
     listLandmarks()
       .then((result) => {
-        setLandmarks(result.landmarks)
+        setLandmarks(Array.isArray(result.landmarks) ? result.landmarks : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -100,7 +100,7 @@ export function LandmarksView() {
         <p className="text-sm text-muted-foreground">Loading landmarks</p>
       ) : null}
 
-      {!loading && landmarks.length === 0 ? (
+      {!loading && !error && landmarks.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No landmarks yet</p>
           <Button className="mt-4" asChild>

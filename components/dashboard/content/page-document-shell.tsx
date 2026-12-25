@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from "react"
 import Link from "next/link"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import { StatusSelect } from "@/components/dashboard/content/status-select"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +24,8 @@ type PageDocumentShellProps = {
   blurb: string
   publicPath?: string
   loading: boolean
+  loadError?: string
+  onRetry?: () => void
   saving: boolean
   status: ContentStatus
   onStatusChange: (status: ContentStatus) => void
@@ -43,6 +46,8 @@ export function PageDocumentShell({
   blurb,
   publicPath,
   loading,
+  loadError,
+  onRetry,
   saving,
   status,
   onStatusChange,
@@ -58,7 +63,19 @@ export function PageDocumentShell({
   sidebarNote,
 }: PageDocumentShellProps) {
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading {heading}</p>
+    return <ContentLoading label={`Loading ${heading}`} />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">{heading}</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={onRetry ?? (() => undefined)}
+        />
+      </div>
+    )
   }
 
   return (

@@ -76,7 +76,7 @@ export function ProjectsView() {
     setLoading(true)
     listProjects()
       .then((result) => {
-        setProjects(result.projects)
+        setProjects(Array.isArray(result.projects) ? result.projects : [])
         setPage(1)
         setError("")
       })
@@ -195,6 +195,7 @@ export function ProjectsView() {
         </div>
       ) : null}
 
+      {error ? null : (
       <ContentDataTable
         columns={columns}
         items={projects}
@@ -214,6 +215,7 @@ export function ProjectsView() {
         busyId={busyId}
         withSubtitleSkeleton
       />
+      )}
     </div>
   )
 }

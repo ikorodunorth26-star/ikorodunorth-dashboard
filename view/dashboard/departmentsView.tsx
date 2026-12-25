@@ -31,7 +31,7 @@ export function DepartmentsView() {
     setLoading(true)
     listDepartments()
       .then((result) => {
-        setDepartments(result.departments)
+        setDepartments(Array.isArray(result.departments) ? result.departments : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -106,7 +106,7 @@ export function DepartmentsView() {
         <p className="text-sm text-muted-foreground">Loading departments</p>
       ) : null}
 
-      {!loading && departments.length === 0 ? (
+      {!loading && !error && departments.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No departments yet</p>
           <Button className="mt-4" asChild>

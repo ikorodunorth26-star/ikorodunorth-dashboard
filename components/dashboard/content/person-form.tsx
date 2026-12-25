@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { ContentLoadError, ContentLoading } from "@/components/dashboard/content/load-state"
 import {
   FeaturedImageField,
   type ImageDraft,
@@ -59,6 +60,8 @@ export function PersonForm({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(Boolean(id))
+  const [loadError, setLoadError] = useState("")
+  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const [slugTouched, setSlugTouched] = useState(Boolean(id))
   const [team, setTeam] = useState<TeamGroup>(defaultTeam)
@@ -111,7 +114,7 @@ export function PersonForm({
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(error) })
+        setLoadError(failure(error))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -119,7 +122,7 @@ export function PersonForm({
     return () => {
       active = false
     }
-  }, [id, router])
+  }, [id, reloadKey, router])
 
   function payload(): PersonInput {
     return {
@@ -166,7 +169,23 @@ export function PersonForm({
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading profile</p>
+    return <ContentLoading label="Loading profile" />
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Edit person</h1>
+        <ContentLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            setLoadError("")
+            setReloadKey((current) => current + 1)
+          }}
+        />
+      </div>
+    )
   }
 
   return (

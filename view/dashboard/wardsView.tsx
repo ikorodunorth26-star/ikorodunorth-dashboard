@@ -30,7 +30,7 @@ export function WardsView() {
     setLoading(true)
     listWards()
       .then((result) => {
-        setWards(result.wards)
+        setWards(Array.isArray(result.wards) ? result.wards : [])
         setError("")
       })
       .catch((caught: unknown) => {
@@ -98,7 +98,7 @@ export function WardsView() {
 
       {loading ? <p className="text-sm text-muted-foreground">Loading wards</p> : null}
 
-      {!loading && wards.length === 0 ? (
+      {!loading && !error && wards.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
           <p className="font-medium">No wards yet</p>
           <Button className="mt-4" asChild>

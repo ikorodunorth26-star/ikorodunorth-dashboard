@@ -29,7 +29,7 @@ import {
   listToLines,
   linesToList,
 } from "@/lib/page-content"
-import { confirmPublishSave, savedForWebsite } from "@/lib/cms"
+import { confirmPublishSave, isMissingPage, savedForWebsite } from "@/lib/cms"
 import { showNotification } from "@/lib/showNotification"
 
 type PhoneDraft = { label: string; href: string }
@@ -41,6 +41,7 @@ function failure(error: unknown): string {
 export function ContactPageView() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState("Contact")
   const [title, setTitle] = useState("Get in touch")
@@ -54,6 +55,7 @@ export function ContactPageView() {
 
   const load = useCallback(() => {
     setLoading(true)
+    setLoadError("")
     getPage("contact")
       .then((result) => {
         const page = result.page
@@ -83,7 +85,11 @@ export function ContactPageView() {
           router.replace("/auth/signin")
           return
         }
-        showNotification({ type: "error", message: failure(caught) })
+        if (isMissingPage(caught)) {
+          setLoadError("")
+          return
+        }
+        setLoadError(failure(caught))
       })
       .finally(() => setLoading(false))
   }, [router])
@@ -139,6 +145,8 @@ export function ContactPageView() {
       blurb="Phones, emails and enquiry topics for Get in touch."
       publicPath="/contact"
       loading={loading}
+      loadError={loadError}
+      onRetry={load}
       saving={saving}
       status={status}
       onStatusChange={setStatus}
