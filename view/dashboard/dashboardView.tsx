@@ -84,7 +84,7 @@ function StatCardSkeleton() {
   )
 }
 
-function OverviewPreloader({ refreshing }: { refreshing?: boolean }) {
+function OverviewPreloader() {
   return (
     <div
       className="flex items-center gap-3 rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
@@ -96,7 +96,7 @@ function OverviewPreloader({ refreshing }: { refreshing?: boolean }) {
         className="size-4 shrink-0 animate-spin"
         aria-hidden="true"
       />
-      <span>{refreshing ? "Refreshing overview…" : "Loading overview statistics…"}</span>
+      <span>Refreshing overview…</span>
     </div>
   )
 }
@@ -284,7 +284,7 @@ const DashboardView = () => {
         </Button>
       </div>
 
-      {loading ? <OverviewPreloader refreshing={Boolean(stats)} /> : null}
+      {loading && stats ? <OverviewPreloader /> : null}
 
       {error ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">

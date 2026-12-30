@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { DetailSkeleton } from "@/components/dashboard/content/load-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -49,7 +50,7 @@ export function PersonDetailView({ id }: { id: string }) {
   }, [load])
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading profile</p>
+    return <DetailSkeleton label="Loading profile" />
   }
 
   if (error || !person) {

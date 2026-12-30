@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { LandmarksIntroEditor } from "@/components/dashboard/content/landmarks-intro-editor"
+import { CardGridSkeleton } from "@/components/dashboard/content/load-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -96,9 +97,7 @@ export function LandmarksView() {
         </div>
       ) : null}
 
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Loading landmarks</p>
-      ) : null}
+      {loading ? <CardGridSkeleton label="Loading landmarks" /> : null}
 
       {!loading && !error && landmarks.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">

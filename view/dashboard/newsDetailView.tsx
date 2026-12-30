@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { DetailSkeleton } from "@/components/dashboard/content/load-state"
 import { PhotoGallery } from "@/components/dashboard/content/photo-gallery"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -44,7 +45,7 @@ export function NewsDetailView({ id }: { id: string }) {
   }, [load])
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading story</p>
+    return <DetailSkeleton label="Loading story" />
   }
 
   if (error || !article) {
