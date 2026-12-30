@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   ApiError,
   listPeople,
@@ -86,7 +87,9 @@ export function PeopleHubView() {
               className="flex flex-col overflow-hidden rounded-2xl border bg-card"
             >
               <div className="relative aspect-[5/3] bg-muted">
-                {lead?.portrait ? (
+                {loading ? (
+                  <Skeleton className="absolute inset-0 size-full rounded-none" />
+                ) : lead?.portrait ? (
                   <img
                     src={lead.portrait.url}
                     alt=""
@@ -94,7 +97,7 @@ export function PeopleHubView() {
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center text-sm text-muted-foreground">
-                    {loading ? "Loading portraits" : "No portraits yet"}
+                    No portraits yet
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/75 to-transparent p-4 pt-16 text-background">
@@ -107,12 +110,17 @@ export function PeopleHubView() {
               <div className="flex flex-1 flex-col gap-4 p-5">
                 <p className="text-sm leading-6 text-muted-foreground">{meta.description}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant="secondary">
-                    {loading ? "Loading people" : `${members.length} people`}
-                  </Badge>
-                  <Badge variant="outline">
-                    {loading ? "Checking publish status" : `${published.length} published`}
-                  </Badge>
+                  {loading ? (
+                    <>
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                    </>
+                  ) : (
+                    <>
+                      <Badge variant="secondary">{members.length} people</Badge>
+                      <Badge variant="outline">{published.length} published</Badge>
+                    </>
+                  )}
                 </div>
                 <div className="mt-auto flex flex-wrap gap-2">
                   <Button asChild>

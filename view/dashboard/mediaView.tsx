@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { CardGridSkeleton } from "@/components/dashboard/content/load-state"
 import { Button } from "@/components/ui/button"
 import { ApiError, listMedia, saveReturnPath, type MediaFile } from "@/lib"
 import { showNotification } from "@/lib/showNotification"
@@ -71,9 +72,7 @@ export function MediaView() {
         </div>
       ) : null}
 
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Loading photographs</p>
-      ) : null}
+      {loading ? <CardGridSkeleton label="Loading photographs" /> : null}
 
       {!loading && !error && files.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">

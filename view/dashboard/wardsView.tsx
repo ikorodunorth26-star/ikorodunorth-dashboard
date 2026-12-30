@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { CardGridSkeleton } from "@/components/dashboard/content/load-state"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -96,7 +97,7 @@ export function WardsView() {
         </div>
       ) : null}
 
-      {loading ? <p className="text-sm text-muted-foreground">Loading wards</p> : null}
+      {loading ? <CardGridSkeleton label="Loading wards" /> : null}
 
       {!loading && !error && wards.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-16 text-center">

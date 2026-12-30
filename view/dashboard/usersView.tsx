@@ -260,7 +260,7 @@ export function UsersView() {
           <CardHeader>
             <CardTitle>Staff accounts</CardTitle>
             <CardDescription>
-              {loading ? "Loading accounts…" : `${users.length} user${users.length === 1 ? "" : "s"}`}
+              {loading ? "\u00a0" : `${users.length} user${users.length === 1 ? "" : "s"}`}
             </CardDescription>
           </CardHeader>
           <CardContent>
